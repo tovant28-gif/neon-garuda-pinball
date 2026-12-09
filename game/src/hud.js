@@ -74,6 +74,8 @@ export function createHud(canvas) {
     if (world.sayapTimer > 0) tags.push('SAYAP EMAS');
     if (world.mysteryMultTimer > 0) tags.push('MISTERI 2X');
     if (world.multiball) tags.push(`JACKPOT ${world.jackpotCount}/3`);
+    if (world.stats.langit > 0) tags.push(`LANGIT ${world.langitCount}/3`);
+    if (world.rajaTimer > 0) tags.push('RAJA LANGIT');
     ctx.textAlign = 'center';
     ctx.fillStyle = world.sayapTimer > 0 ? CFG.COLORS.gold : CFG.COLORS.green;
     ctx.font = `bold 15px ${CFG.FONT}`;
@@ -201,7 +203,7 @@ export function createHud(canvas) {
     ctx.fillText('PINBALL', 360, 450);
     ctx.fillStyle = CFG.COLORS.white;
     ctx.font = `22px ${CFG.FONT}`;
-    ctx.fillText('Garuda Neon, Sayap Emas, Multiball', 360, 500);
+    ctx.fillText('Garuda Neon, Sayap Emas, Langit Garuda, Multiball', 360, 500);
     ctx.font = `17px ${CFG.FONT}`;
     ctx.fillStyle = '#c8d0f0';
     const lines = [
@@ -258,6 +260,13 @@ export function createHud(canvas) {
       `Extra ball ${s.extraBalls}  •  Misteri ${s.mystery}  •  Super jackpot ${s.superJackpots}  •  Sayap Emas ${s.sayap}  •  Bonus bola ${fmt(s.endBonus)}`,
       360, 590,
     );
+    if (s.langit > 0) {
+      ctx.fillStyle = CFG.COLORS.green;
+      ctx.fillText(
+        `Langit ${s.langit}  •  Bulu set ${s.buluSets}  •  Jackpot Langit ${s.langitJackpots}  •  Super Langit ${s.langitSuper}`,
+        360, 620,
+      );
+    }
     ctx.fillStyle = CFG.COLORS.gold;
     ctx.font = `bold 24px ${CFG.FONT}`;
     ctx.fillText('TEKAN ENTER UNTUK MAIN LAGI', 360, 660);

@@ -70,6 +70,22 @@ export function stageShot(which, seed) {
       t += STEP;
       if (world.mode === 'over') world.startGame();
     }
+    // The play shot is the bonus room's showcase: make sure a ball is
+    // on the deck, light one feather lane so its ring glows and its
+    // character jumps, then stop — the frame is taken right after.
+    let deckBall = world.balls.find((b) => b.state === 'langit');
+    if (!deckBall && world.stageLangit()) {
+      deckBall = world.balls.find((b) => b.state === 'langit');
+    }
+    if (deckBall) {
+      deckBall.x = 240;
+      deckBall.y = 200;
+      deckBall.vx = 0;
+      deckBall.vy = 0;
+      deckBall.px = 240;
+      deckBall.py = 200;
+      runFor(world, 0.2, null);
+    }
     return { world, screen: world.mode === 'over' ? 'over' : 'play' };
   }
 

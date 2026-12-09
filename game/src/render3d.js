@@ -464,6 +464,278 @@ export function createRenderer(canvas) {
   addRamp('left', 0.55, 0xff7ad9);
   addRamp('right', 0.9, 0x6ee7ff);
 
+  // -- Langit Garuda: the upper-layer bonus room (v3) ----------------------
+  // A raised translucent gold deck (the lower table shows through faintly),
+  // its own mini-flippers on the same buttons, three feather lanes, the
+  // Mata Langit bumper, the Sarang Atas kick-out hole, and three cute
+  // characters perched on clouds along the top edge.
+  const SKY_H = 1.2;
+
+  // Deck floor: translucent gold so the lower table shows through.
+  const deck = new THREE.Mesh(
+    new THREE.BoxGeometry(6.48, 0.06, 2.1),
+    new THREE.MeshPhongMaterial({
+      color: 0xffd166, transparent: true, opacity: 0.45, shininess: 60,
+    }),
+  );
+  deck.position.set(WX(360), SKY_H, WZ(255));
+  scene.add(deck);
+
+  // Gold trim around the deck edge; the front edge leaves the exit gap
+  // open (x 560-640) so the ball can fall back to the right inlane.
+  function addDeckRail(ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy) * S;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.06), railGoldMat);
+    mesh.position.set(WX((ax + bx) / 2), SKY_H + 0.05, WZ((ay + by) / 2));
+    mesh.rotation.y = Math.atan2(-(dy * S), dx * S);
+    scene.add(mesh);
+  }
+  addDeckRail(36, 150, 684, 150);
+  addDeckRail(36, 360, 560, 360);
+  addDeckRail(640, 360, 684, 360);
+  addDeckRail(36, 150, 36, 360);
+  addDeckRail(684, 150, 684, 360);
+
+  // Support posts under the deck corners.
+  for (const [px, py] of [[60, 170], [660, 170], [60, 340], [660, 340]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, SKY_H, 8), darkMat);
+    post.position.set(WX(px), SKY_H / 2, WZ(py));
+    scene.add(post);
+  }
+
+  // "LANGIT GARUDA" painted on the deck's front edge.
+  const skyLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.0, 0.6),
+    new THREE.MeshBasicMaterial({
+      map: makeTextTexture('LANGIT GARUDA', '#ffd166', 26), transparent: true, depthWrite: false,
+    }),
+  );
+  skyLabel.rotation.x = -Math.PI / 2;
+  skyLabel.position.set(WX(360), SKY_H + 0.04, WZ(330));
+  scene.add(skyLabel);
+
+  // The sky ramp: a translucent gold tube climbing from its mouth on the
+  // left wall up to the deck's entry ring.
+  const skyRampMat = new THREE.MeshPhongMaterial({
+    color: 0xffd166, emissive: 0x8a6d2f, shininess: 70,
+    transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+  });
+  function addTube(ax, ay, az, bx, by, bz, r, mat) {
+    const a = new THREE.Vector3(WX(ax), az, WZ(ay));
+    const b = new THREE.Vector3(WX(bx), bz, WZ(by));
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12, 1, true), mat);
+    mesh.position.copy(a).addScaledVector(dir, 0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    scene.add(mesh);
+    return mesh;
+  }
+  addTube(110, 500, 0.12, 110, 330, SKY_H + 0.12, 0.16, skyRampMat);
+  // Mouth ring at the bottom of the tube, entry ring where it meets the deck.
+  const skyMouthMat = new THREE.MeshPhongMaterial({
+    color: 0xffd166, emissive: 0x8a6d2f, shininess: 80,
+  });
+  const skyMouth = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 24), skyMouthMat);
+  skyMouth.rotation.x = Math.PI / 2;
+  skyMouth.position.set(WX(110), 0.12, WZ(500));
+  scene.add(skyMouth);
+  const skyEntry = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 24), skyMouthMat);
+  skyEntry.rotation.x = Math.PI / 2;
+  skyEntry.position.set(WX(110), SKY_H + 0.03, WZ(330));
+  scene.add(skyEntry);
+
+  // Mini-flippers on the deck: same gold style, shorter arms, same
+  // buttons as the main flippers.
+  function addSkyFlipper(side) {
+    const g = GEOMETRY.sky.flippers[side];
+    const group = new THREE.Group();
+    group.position.set(WX(g.px), SKY_H + 0.1, WZ(g.py));
+    const mat = new THREE.MeshPhongMaterial({
+      color: 0xffd166, emissive: 0x8a6d2f, shininess: 80,
+    });
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.2), mat);
+    bar.position.x = g.dir * 0.35;
+    group.add(bar);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 12), mat);
+    tip.position.x = g.dir * 0.7;
+    group.add(tip);
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10), darkMat);
+    group.add(pin);
+    scene.add(group);
+    return group;
+  }
+  const skyFlipperMeshes = {
+    left: addSkyFlipper('left'),
+    right: addSkyFlipper('right'),
+  };
+
+  // Feather lanes: gold rings with their letter, glowing when lit.
+  const skyLaneMeshes = GEOMETRY.sky.lanes.map((r) => {
+    const group = new THREE.Group();
+    group.position.set(WX(r.x), SKY_H + 0.02, WZ(r.y));
+    const ringMat = new THREE.MeshPhongMaterial({
+      color: 0xffd166, emissive: 0x8a6d2f, shininess: 60,
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 24), ringMat);
+    ring.rotation.x = Math.PI / 2;
+    group.add(ring);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeTextTexture(r.letter, '#ffd166', 40), transparent: true, depthWrite: false,
+    }));
+    sprite.position.y = 0.12;
+    sprite.scale.set(0.2, 0.2, 1);
+    group.add(sprite);
+    scene.add(group);
+    return { ringMat };
+  });
+
+  // Mata Langit bumper: a cyan-gold orb on the deck.
+  const skyBumperGroup = new THREE.Group();
+  skyBumperGroup.position.set(WX(360), SKY_H, WZ(290));
+  const skyBumperBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.32, 0.1, 20), darkMat,
+  );
+  skyBumperBase.position.y = 0.05;
+  skyBumperGroup.add(skyBumperBase);
+  const skyBumperOrbMat = new THREE.MeshPhongMaterial({
+    color: 0x6ee7ff, emissive: 0x0a2a33, shininess: 90,
+  });
+  const skyBumperOrb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 14), skyBumperOrbMat);
+  skyBumperOrb.position.y = 0.24;
+  skyBumperOrb.scale.y = 0.75;
+  skyBumperGroup.add(skyBumperOrb);
+  scene.add(skyBumperGroup);
+
+  // Sarang Atas: a shallow bowl with a glowing rim and a SARANG label.
+  const skySarangGroup = new THREE.Group();
+  skySarangGroup.position.set(WX(360), SKY_H, WZ(232));
+  const skyBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.16, 0.12, 20),
+    new THREE.MeshPhongMaterial({ color: 0x0d2b1e, emissive: 0x062015, shininess: 30 }),
+  );
+  skyBowl.position.y = 0.06;
+  skySarangGroup.add(skyBowl);
+  const skyRimMat = new THREE.MeshPhongMaterial({
+    color: 0x57e389, emissive: 0x0a3d22, shininess: 60,
+  });
+  const skyRim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 24), skyRimMat);
+  skyRim.rotation.x = Math.PI / 2;
+  skyRim.position.y = 0.12;
+  skySarangGroup.add(skyRim);
+  const skySarangLabel = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeTextTexture('SARANG', '#57e389', 34), transparent: true, depthWrite: false,
+  }));
+  skySarangLabel.position.y = 0.05;
+  skySarangLabel.scale.set(0.5, 0.13, 1);
+  skySarangGroup.add(skySarangLabel);
+  scene.add(skySarangGroup);
+
+  // The bonus room's cute residents, perched on clouds along the top
+  // edge: Garu the baby gold Garuda chick, Lala the pink cendrawasih,
+  // and Koko the baby green Komodo. Each is built from simple primitives
+  // so they read clearly at screenshot size.
+  function addCloud(group) {
+    const cloudMat = new THREE.MeshPhongMaterial({
+      color: 0xffffff, emissive: 0x8a8f9e, shininess: 10, transparent: true, opacity: 0.92,
+    });
+    for (const [ox, oy, r] of [[-0.11, 0.02, 0.08], [0, 0.05, 0.11], [0.11, 0.02, 0.08]]) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+      puff.position.set(ox, oy, 0);
+      puff.scale.y = 0.7;
+      group.add(puff);
+    }
+  }
+
+  function buildCharacter(kind) {
+    const body = new THREE.Group();
+    const gold = new THREE.MeshPhongMaterial({ color: 0xffd166, emissive: 0x8a6d2f, shininess: 60 });
+    const orange = new THREE.MeshPhongMaterial({ color: 0xff9f1c, emissive: 0x8a4d0f, shininess: 50 });
+    const pink = new THREE.MeshPhongMaterial({ color: 0xff7ad9, emissive: 0x6b1e4d, shininess: 60 });
+    const red = new THREE.MeshPhongMaterial({ color: 0xef476f, emissive: 0x4a0f1e, shininess: 60 });
+    const green = new THREE.MeshPhongMaterial({ color: 0x57e389, emissive: 0x0a3d22, shininess: 50 });
+    const darkGreen = new THREE.MeshPhongMaterial({ color: 0x2e8b57, emissive: 0x0a2a1a, shininess: 50 });
+    const black = new THREE.MeshPhongMaterial({ color: 0x111111, shininess: 20 });
+    const yellow = new THREE.MeshPhongMaterial({ color: 0xffe066, emissive: 0x8a6d2f, shininess: 60 });
+    function ball(r, mat, x, y, z, sy = 1) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), mat);
+      m.position.set(x, y, z);
+      m.scale.y = sy;
+      body.add(m);
+      return m;
+    }
+    function cone(r, h, mat, x, y, z, rx = 0, rz = 0) {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), mat);
+      m.position.set(x, y, z);
+      m.rotation.x = rx;
+      m.rotation.z = rz;
+      body.add(m);
+      return m;
+    }
+    if (kind === 'garu') {
+      ball(0.13, gold, 0, 0.13, 0, 0.9); // body
+      ball(0.10, gold, 0, 0.28, 0); // head
+      cone(0.035, 0.09, orange, 0, 0.27, 0.11, Math.PI / 2); // beak, toward camera
+      ball(0.018, black, -0.04, 0.3, 0.09); // eyes
+      ball(0.018, black, 0.04, 0.3, 0.09);
+      cone(0.02, 0.07, gold, -0.04, 0.38, 0, 0, 0.4); // crest feathers
+      cone(0.02, 0.08, gold, 0, 0.39, 0);
+      cone(0.02, 0.07, gold, 0.04, 0.38, 0, 0, -0.4);
+      ball(0.06, gold, -0.13, 0.14, 0, 0.6); // wings
+      ball(0.06, gold, 0.13, 0.14, 0, 0.6);
+    } else if (kind === 'lala') {
+      ball(0.12, pink, 0, 0.12, 0, 0.9); // body
+      ball(0.09, pink, 0, 0.26, 0); // head
+      cone(0.03, 0.08, yellow, 0, 0.25, 0.1, Math.PI / 2); // beak
+      ball(0.016, black, -0.035, 0.28, 0.08);
+      ball(0.016, black, 0.035, 0.28, 0.08);
+      // Long tail plumes fanning up behind her.
+      for (const [rz, mat] of [[-0.5, pink], [-0.15, red], [0.2, gold]]) {
+        const plume = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.4, 0.015), mat);
+        plume.position.set(0, 0.32, -0.12);
+        plume.rotation.z = rz;
+        plume.rotation.x = 0.5;
+        body.add(plume);
+      }
+      ball(0.055, pink, -0.12, 0.13, 0, 0.6); // wing
+    } else { // koko
+      const kb = ball(0.12, green, 0, 0.11, 0, 0.85); // body
+      kb.scale.x = 1.5;
+      ball(0.09, green, 0, 0.2, 0.12); // head
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.07), darkGreen);
+      snout.position.set(0, 0.18, 0.2);
+      body.add(snout);
+      ball(0.016, black, -0.035, 0.26, 0.16);
+      ball(0.016, black, 0.035, 0.26, 0.16);
+      cone(0.05, 0.22, green, 0, 0.1, -0.2, -Math.PI / 2); // tail, pointing back
+      for (const [lx, lz] of [[-0.1, 0.08], [0.1, 0.08], [-0.1, -0.08], [0.1, -0.08]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.06, 8), darkGreen);
+        leg.position.set(lx, 0.03, lz);
+        body.add(leg);
+      }
+    }
+    return body;
+  }
+
+  const skyCharMeshes = GEOMETRY.sky.chars.map((c) => {
+    const group = new THREE.Group();
+    group.position.set(WX(c.x), SKY_H, WZ(c.y));
+    addCloud(group);
+    const body = buildCharacter(c.kind);
+    body.position.y = 0.1;
+    group.add(body);
+    const name = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeTextTexture(c.name.toUpperCase(), '#ffffff', 36), transparent: true, depthWrite: false,
+    }));
+    name.position.y = 0.52;
+    name.scale.set(0.34, 0.085, 1);
+    group.add(name);
+    scene.add(group);
+    return { group, body };
+  });
+
   // Flippers: gold rounded boxes pivoting on their pins.
   function addFlipper(side) {
     const g = GEOMETRY.flippers[side];
@@ -517,6 +789,11 @@ export function createRenderer(canvas) {
   heldBall.position.set(WX(360), 0.14, WZ(560));
   heldBall.visible = false;
   scene.add(heldBall);
+  // The ball held in the upper nest, shown while Sarang Atas holds one.
+  const heldSkyBall = new THREE.Mesh(ballGeo, ballMat);
+  heldSkyBall.position.set(WX(360), SKY_H + 0.14, WZ(232));
+  heldSkyBall.visible = false;
+  scene.add(heldSkyBall);
 
   // Plunger: a handle over a coil spring at the bottom of the lane.
   const plunger = new THREE.Group();
@@ -567,9 +844,15 @@ export function createRenderer(canvas) {
       if (ball.state === 'riding') {
         y = (ball.rampSide === 'left' ? 0.55 : 0.9) + 0.12;
       }
+      if (ball.state === 'langit') {
+        // On the bonus deck: the ball rides at deck height and its blob
+        // shadow falls on the deck, not the table below.
+        y = SKY_H + 0.11;
+      }
       slot.mesh.position.set(WX(ball.x), y, WZ(ball.y));
-      slot.shadow.position.set(WX(ball.x), 0.012, WZ(ball.y));
-      const h = Math.max(0.1, 1 - (y - 0.11) * 0.35);
+      const surfaceY = ball.state === 'langit' ? SKY_H : 0;
+      slot.shadow.position.set(WX(ball.x), surfaceY + 0.012, WZ(ball.y));
+      const h = Math.max(0.1, 1 - (y - surfaceY - 0.11) * 0.35);
       slot.shadow.scale.set(h, h, 1);
     }
     for (; i < ballPool.length; i++) {
@@ -577,10 +860,13 @@ export function createRenderer(canvas) {
       ballPool[i].shadow.visible = false;
     }
     heldBall.visible = !!world.saucerHeldKind;
+    heldSkyBall.visible = !!world.skyBall;
 
     // Flippers follow the world's angles.
     flipperMeshes.left.rotation.y = world.flippers.left.angle;
     flipperMeshes.right.rotation.y = -world.flippers.right.angle;
+    skyFlipperMeshes.left.rotation.y = world.skyFlippers.left.angle;
+    skyFlipperMeshes.right.rotation.y = -world.skyFlippers.right.angle;
 
     // Bumpers flash on a hit and glow when lit; golden bumpers glow all.
     world.bumpers.forEach((b, idx) => {
@@ -604,6 +890,29 @@ export function createRenderer(canvas) {
       const rm = rolloverMeshes[idx];
       rm.ringMat.emissive.setHex(lit ? 0x6ee7ff : 0x0a2a33);
       rm.ringMat.emissiveIntensity = lit ? 2 : 1;
+    });
+
+    // Feather lanes glow when lit.
+    world.skyBulu.forEach((lit, idx) => {
+      const lm = skyLaneMeshes[idx];
+      lm.ringMat.emissive.setHex(lit ? 0xffd166 : 0x8a6d2f);
+      lm.ringMat.emissiveIntensity = lit ? 2.5 : 1;
+    });
+
+    // The sky bumper flashes on a hit; the upper nest's rim glows while
+    // it is lit; the sky ramp mouth breathes to draw the eye.
+    skyBumperOrbMat.emissiveIntensity = 1 + world.skyBumperFlash * 2;
+    skyRimMat.emissive.setHex(world.skySarangLit ? 0x57e389 : 0x0a3d22);
+    skyRimMat.emissiveIntensity = world.skySarangLit ? 2.5 : 1;
+    skyMouthMat.emissiveIntensity = 1.2 + Math.sin(world.time * 3) * 0.5;
+
+    // The bonus room's characters: a gentle idle bob, and a big jump
+    // with a wobble while their bounce value is up.
+    world.skyChars.forEach((c, idx) => {
+      const cm = skyCharMeshes[idx];
+      const b = c.bounce;
+      cm.body.position.y = 0.1 + b * 0.22 + 0.03 * Math.sin(world.time * 2.5 + idx * 2);
+      cm.body.rotation.z = b * 0.18 * Math.sin(world.time * 7 + idx);
     });
 
     // Spinner turns with the ball's passage.

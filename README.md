@@ -25,12 +25,22 @@ dan gamenya jalan luring di desktop Chrome.
   Progres bank yang belum selesai tidak hilang saat bola habis — hanya bank
   yang sudah selesai yang dihitung ulang.
 - **Sarang di tengah meja**: tempat bola dikunci dan tempat misteri dibagikan.
+- **Ruang bonus Langit Garuda** — lapis kedua di atas meja (y 150–360):
+  naik lewat ramp langit ketiga dari flipper kiri. Di atas sana ada dua
+  mini-flipper (tombol yang sama dengan flipper bawah), tiga lane rollover
+  **Bulu Emas**, satu bumper **Mata Langit**, dan lubang **Sarang Atas**
+  yang melempar bola kembali ke bawah. Tiga karakter lucu menjaga ruangan:
+  **Garu** si anak Garuda emas, **Lala** si cendrawasih pink, dan **Koko**
+  si anak Komodo hijau — mereka melompat setiap kali lane, bumper, atau
+  jackpot di atas kena. Bola tidak pernah bisa drain dari lapis atas:
+  celah keluarnya jatuh aman ke inlane kanan, dan bola yang pelan lebih
+  dari dua detik didorong kembali ke bawah.
 - **Spinner** di jalur kanan, **slingshot** di atas flipper, dan satu
   **outlane** di kanan — kiri sengaja dibuat aman.
 - **Plunger** dengan meteran kekuatan, **ball save** 10 detik setelah
   serve, dan **skill shot** kalau bola meluncur melewati rollover atas.
 
-## Lima sistem bonus
+## Enam sistem bonus
 
 1. **Huruf BONUS** — setiap kali bola menaiki ramp, satu huruf menyala:
    B-O-N-U-S. Lima huruf lengkap memberi satu bola ekstra.
@@ -46,6 +56,13 @@ dan gamenya jalan luring di desktop Chrome.
 5. **Bonus akhir bola** — saat bola habis, huruf BONUS yang belum menyala,
    bank yang selesai, dan bola bumper yang menyala dihitung jadi bonus
    penutup sebelum bola berikutnya diserve.
+6. **Langit Garuda** — masuk ruang bonus memberi 500 poin dan satu huruf
+   BONUS (sekali per bola). Setiap Bulu Emas 1.000; lengkapi ketiganya
+   +5.000 dan Sarang Atas menyala 15 detik. Sarang Atas yang menyala
+   membayar **Jackpot Langit 25.000**, yang keempat **Super Langit
+   75.000**. Tiga set lengkap dalam satu game memberi **Raja Langit**:
+   pengali 2x selama 20 detik. Penghitung LANGIT n/3 terpisah dari
+   jackpot multiball.
 
 Pengali tidak pernah menumpuk: yang dipakai selalu pengali terbesar yang
 sedang aktif.
@@ -83,10 +100,12 @@ Fisika dan aturannya diuji tanpa browser, dengan Node:
 node test-world.mjs
 ```
 
-91 pemeriksaan: serve dan launch, flipper, bumper, rollover, ketiga bank,
-kunci dan multiball, ramp, ball save, kelima sistem bonus, dan empat adegan
-screenshot — termasuk satu game autopilot 180 detik yang selesai tanpa crash
-dan mencetak skor.
+112 pemeriksaan: serve dan launch, flipper, bumper, rollover, ketiga bank,
+kunci dan multiball, ramp, ball save, keenam sistem bonus, dan empat adegan
+screenshot — termasuk masuk ramp langit, skor lapis atas, bola kembali ke
+bawah tanpa drain dari lapis atas, karakter bonus yang bereaksi saat kena
+hit, dan satu game autopilot 180 detik yang selesai tanpa crash dan
+mencetak skor.
 
 ## Struktur
 

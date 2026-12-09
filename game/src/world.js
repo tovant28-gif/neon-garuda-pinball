@@ -74,6 +74,46 @@ export const GEOMETRY = {
     right: { px: 480, py: 950, dir: -1 },
   },
   lane: { x0: 636, x1: 684, floorY: 1010, restX: 660, restY: 999 },
+  // --- Langit Garuda: the upper layer (v3) --------------------------------
+  // A raised tray across the top band (y 150-344). The ball climbs the
+  // sky ramp mouth on the left wall and plays up here with its own
+  // mini-flippers, feather lanes, bumper and nest. It can never drain
+  // from the deck: the only way down is the exit gap at the bottom
+  // right, which drops it safely onto the right inlane. The cute
+  // characters perch on clouds along the top edge of the deck.
+  sky: {
+    mouth: { x: 110, y: 500, r: 28 },
+    floorY: 360,
+    exit: { x0: 560, x1: 640 },
+    sideWalls: [
+      { ax: 36, ay: 150, bx: 36, by: 360, kind: 'wall' },
+      { ax: 684, ay: 150, bx: 684, by: 360, kind: 'wall' },
+      // Ceiling: the deck is a closed room, so a hard mini-flipper tap
+      // bounces the ball back down instead of lobbing it over the wall.
+      { ax: 36, ay: 150, bx: 684, by: 150, kind: 'wall' },
+    ],
+    floor: [
+      { ax: 36, ay: 360, bx: 560, by: 360, kind: 'skyfloor' },
+      { ax: 640, ay: 360, bx: 684, by: 360, kind: 'skyfloor' },
+    ],
+    lanes: [
+      { x: 240, y: 180, r: 16, letter: 'B' },
+      { x: 360, y: 168, r: 16, letter: 'U' },
+      { x: 480, y: 180, r: 16, letter: 'L' },
+    ],
+    bumper: { x: 360, y: 290, r: 26 },
+    sarang: { x: 360, y: 232, r: 24 },
+    flippers: {
+      left: { px: 250, py: 290, dir: 1 },
+      right: { px: 470, py: 290, dir: -1 },
+    },
+    entry: { x: 110, y: 330, vx: 380, vy: -120 },
+    chars: [
+      { name: 'Garu', x: 120, y: 178, kind: 'garu' },
+      { name: 'Lala', x: 360, y: 140, kind: 'lala' },
+      { name: 'Koko', x: 600, y: 178, kind: 'koko' },
+    ],
+  },
 };
 
 export const BONUS_LETTERS = ['B', 'O', 'N', 'U', 'S'];
@@ -169,6 +209,24 @@ export function createWorld(seed = 1) {
       left: { angle: CFG.FLIP_REST_DEG * DEG, vel: 0, pressed: false },
       right: { angle: CFG.FLIP_REST_DEG * DEG, vel: 0, pressed: false },
     },
+    // --- Langit Garuda (upper layer, v3) ----------------------------------
+    skyFlippers: {
+      left: { angle: CFG.FLIP_REST_DEG * DEG, vel: 0, pressed: false },
+      right: { angle: CFG.FLIP_REST_DEG * DEG, vel: 0, pressed: false },
+    },
+    skyBulu: [false, false, false],
+    skyLaneOut: [true, true, true],
+    skyLetterGiven: false,
+    skyLobUsed: false,
+    skySarangLit: false,
+    skySarangTimer: 0,
+    skySets: 0,
+    rajaTimer: 0,
+    langitCount: 0,
+    skyHold: 0,
+    skyBall: null,
+    skyBumperFlash: 0,
+    skyChars: GEOMETRY.sky.chars.map((c) => ({ ...c, bounce: 0 })),
     plunger: { charging: false, charge: 0, ready: false },
     combo: { step: 0, timer: 0 },
     rollovers: [false, false, false],
@@ -222,6 +280,7 @@ export function createWorld(seed = 1) {
       bumpers: 0, ramps: 0, targets: 0, locks: 0, jackpots: 0,
       superJackpots: 0, skillShots: 0, ballsPlayed: 0, extraBalls: 0,
       mystery: 0, sayap: 0, endBonus: 0,
+      langit: 0, langitJackpots: 0, langitSuper: 0, buluSets: 0,
     };
   }
 
@@ -238,6 +297,7 @@ export function createWorld(seed = 1) {
     let m = 1;
     if (w.flightTimer > 0) m = Math.max(m, 2);
     if (w.mysteryMultTimer > 0) m = Math.max(m, 2);
+    if (w.rajaTimer > 0) m = Math.max(m, 2);
     if (w.sayapTimer > 0) m = Math.max(m, 3);
     if (comboStep > 0) m = Math.max(m, CFG.COMBO_LADDER[comboStep] || 1);
     return m;
@@ -265,6 +325,23 @@ export function createWorld(seed = 1) {
     w.flippers.left.vel = 0;
     w.flippers.right.angle = CFG.FLIP_REST_DEG * DEG;
     w.flippers.right.vel = 0;
+    w.skyFlippers.left.angle = CFG.FLIP_REST_DEG * DEG;
+    w.skyFlippers.left.vel = 0;
+    w.skyFlippers.right.angle = CFG.FLIP_REST_DEG * DEG;
+    w.skyFlippers.right.vel = 0;
+    w.skyBulu = [false, false, false];
+    w.skyLaneOut = [true, true, true];
+    w.skyLetterGiven = false;
+    w.skyLobUsed = false;
+    w.skySarangLit = false;
+    w.skySarangTimer = 0;
+    w.skySets = 0;
+    w.rajaTimer = 0;
+    w.langitCount = 0;
+    w.skyHold = 0;
+    w.skyBall = null;
+    w.skyBumperFlash = 0;
+    w.skyChars = GEOMETRY.sky.chars.map((c) => ({ ...c, bounce: 0 }));
     w.plunger = { charging: false, charge: 0, ready: false };
     w.combo = { step: 0, timer: 0 };
     w.rollovers = [false, false, false];
@@ -324,6 +401,7 @@ export function createWorld(seed = 1) {
     w.plunger.ready = true;
     w.plunger.charging = false;
     w.plunger.charge = 0;
+    w.skyLetterGiven = false;
     if (isRescue) {
       w.ballSaveTimer = 0;
       w.saveUsed = true;
@@ -570,6 +648,131 @@ export function createWorld(seed = 1) {
     w.lastRampAt = w.time;
   }
 
+  // -- Langit Garuda: the upper-layer bonus room (v3) -----------------------
+
+  // The ball climbed the sky ramp: it enters the bonus room on the deck.
+  function enterLangit(ball) {
+    ball.state = 'langit';
+    ball.x = CFG.SKY_ENTRY.x;
+    ball.y = CFG.SKY_ENTRY.y;
+    ball.vx = CFG.SKY_ENTRY.vx;
+    ball.vy = CFG.SKY_ENTRY.vy;
+    ball.riding = null;
+    ball.rampSide = null;
+    ball.skyStill = 0;
+    ball.skyImmuneUntil = 0;
+    w.stats.langit += 1;
+    w.stats.ramps += 1;
+    addScore(CFG.SKY_SCORE.ramp, CFG.SKY_MOUTH.x, CFG.SKY_MOUTH.y, '+500');
+    // One BONUS letter per ball from the deck: a letter on every visit
+    // hands out extra balls and stretches games past ten minutes.
+    if (!w.skyLetterGiven) {
+      w.skyLetterGiven = true;
+      lightBonusLetter(CFG.SKY_MOUTH.x, CFG.SKY_MOUTH.y);
+    }
+    // Light the next unlit feather lane: the far lanes are hard to
+    // reach by hand, so a visit always advances the set — three visits
+    // open the nest even if the ball never crosses a far lane.
+    // Hitting a lane directly still lights it at once.
+    for (let i = 0; i < 3; i++) {
+      if (!w.skyBulu[i]) {
+        w.skyBulu[i] = true;
+        const l = GEOMETRY.sky.lanes[i];
+        event('langitBulu', l.x, l.y, 0, `BULU ${l.letter}`);
+        let best = null;
+        let bestD = 1e9;
+        for (const c of w.skyChars) {
+          const d = Math.hypot(c.x - l.x, c.y - l.y);
+          if (d < bestD) { bestD = d; best = c; }
+        }
+        if (best) best.bounce = 1;
+        break;
+      }
+    }
+    checkSkyBulu();
+    w.skyLobUsed = false;
+    showMessage('LANGIT GARUDA!', 2);
+    event('langitEnter', 110, 420, 0, 'LANGIT GARUDA!');
+    for (const c of w.skyChars) c.bounce = Math.max(c.bounce, 0.6);
+  }
+
+  // The ball fell through the deck's exit gap: it always lands safely
+  // on the right inlane, never in the drain.
+  function exitLangit(ball) {
+    ball.state = 'play';
+    ball.x = 600;
+    ball.y = 360;
+    ball.vx = 60;
+    ball.vy = 150;
+    event('langitExit', 600, 360, 0, 'KEMBALI KE BAWAH');
+  }
+
+  // One feather lane lit; all three open the upper nest for 15 seconds.
+  // Completing the set three times in one game crowns RAJA LANGIT (2x).
+  function checkSkyBulu() {
+    if (!w.skyBulu.every(Boolean)) return;
+    w.skyBulu = [false, false, false];
+    w.skySets += 1;
+    w.stats.buluSets += 1;
+    addScore(CFG.SKY_SCORE.set, 360, 180, '+5.000');
+    w.skySarangLit = true;
+    w.skySarangTimer = CFG.SKY_SARANG_LIT_TIME;
+    showMessage('SARANG TERBUKA!', 2);
+    event('langitSarangOpen', 360, 232, 0, 'SARANG TERBUKA!');
+    for (const c of w.skyChars) c.bounce = 1;
+    if (w.skySets >= CFG.SKY_RAJA_SETS && w.rajaTimer <= 0) {
+      w.rajaTimer = CFG.SKY_RAJA_TIME;
+      showMessage('RAJA LANGIT! 2X 20 DETIK', 2.5);
+      event('rajaLangit', 360, 250, 0, 'RAJA LANGIT!');
+    }
+  }
+
+  // A slow ball dropped into the upper nest: hold it a second, pay, then
+  // kick it back down onto the mini-flippers (never out of the room).
+  function enterSkySarang(ball) {
+    const idx = w.balls.indexOf(ball);
+    if (idx !== -1) w.balls.splice(idx, 1);
+    w.skyHold = CFG.SKY_HOLD_TIME;
+    w.skyBall = ball;
+    event('skySarang', 360, 232, 0, 'SARANG ATAS');
+  }
+
+  function releaseSkySarang() {
+    const ball = w.skyBall;
+    w.skyBall = null;
+    if (w.skySarangLit) {
+      w.skySarangLit = false;
+      w.skySarangTimer = 0;
+      w.langitCount += 1;
+      if (w.langitCount >= CFG.SKY_JACKPOTS_FOR_SUPER) {
+        w.langitCount = 0;
+        w.stats.langitSuper += 1;
+        addScore(CFG.SKY_SCORE.super, 360, 232, '+75.000');
+        showMessage('SUPER LANGIT 75.000!', 3);
+        event('langitSuper', 360, 232, 0, 'SUPER LANGIT 75.000');
+      } else {
+        w.stats.langitJackpots += 1;
+        addScore(CFG.SKY_SCORE.jackpot, 360, 232, '+25.000');
+        showMessage(`JACKPOT LANGIT 25.000 (${w.langitCount}/3)`, 2);
+        event('langitJackpot', 360, 232, 0, 'JACKPOT LANGIT 25.000');
+      }
+    } else {
+      addScore(CFG.SKY_SCORE.sarang, 360, 232, '+2.000');
+      event('langitSarang', 360, 232, 0, 'SARANG ATAS +2.000');
+    }
+    for (const c of w.skyChars) c.bounce = 1;
+    if (ball) {
+      // Kick down at an angle, past the sky bumper, onto a mini-flipper.
+      ball.x = 360;
+      ball.y = 232;
+      ball.vx = (w.rng() < 0.5 ? -1 : 1) * (350 + w.rng() * 200);
+      ball.vy = 320;
+      ball.skyImmuneUntil = w.time + 2.0;
+      ball.state = 'langit';
+      w.balls.push(ball);
+    }
+  }
+
   // End-of-ball bonus tally: unlit BONUS letters, finished banks, lit orbs.
   function endOfBallBonus() {
     const unlit = w.bonusLetters.filter((lit) => !lit).length;
@@ -629,18 +832,16 @@ export function createWorld(seed = 1) {
 
   // -- physics -----------------------------------------------------------
 
-  function flipperTip(side) {
-    const f = w.flippers[side];
-    const g = GEOMETRY.flippers[side];
-    const len = CFG.FLIP_LEN;
+  // Generic flipper helpers: the same code drives the main flippers and
+  // the upper layer's mini-flippers (same input, shorter arm).
+  function flipperTip(f, g, len) {
     return {
       x: g.px + g.dir * len * Math.cos(f.angle),
       y: g.py - len * Math.sin(f.angle),
     };
   }
 
-  function updateFlipper(side, pressed, dt) {
-    const f = w.flippers[side];
+  function updateFlipper(f, pressed, dt) {
     const target = pressed
       ? CFG.FLIP_ACTIVE_DEG * DEG
       : CFG.FLIP_REST_DEG * DEG;
@@ -656,10 +857,8 @@ export function createWorld(seed = 1) {
     f.pressed = pressed;
   }
 
-  function collideFlipper(ball, side) {
-    const f = w.flippers[side];
-    const g = GEOMETRY.flippers[side];
-    const tip = flipperTip(side);
+  function collideFlipper(ball, f, g, len) {
+    const tip = flipperTip(f, g, len);
     const c = closestOnSegment(g.px, g.py, tip.x, tip.y, ball.x, ball.y);
     let dx = ball.x - c.x;
     let dy = ball.y - c.y;
@@ -688,7 +887,7 @@ export function createWorld(seed = 1) {
       ball.vx -= (1 + CFG.BALL_REST) * vn * dx;
       ball.vy -= (1 + CFG.BALL_REST) * vn * dy;
       // A swinging flipper throws the ball on top of its surface motion.
-      if (Math.abs(f.vel) > 5 && ((side === 'left' && f.vel > 0) || (side === 'right' && f.vel > 0))) {
+      if (f.vel > 5) {
         ball.vx += CFG.FLIP_KICK * dx;
         ball.vy += CFG.FLIP_KICK * dy;
       }
@@ -704,8 +903,100 @@ export function createWorld(seed = 1) {
     // touching a ball that is already rolling on the flipper.
     const flipperUp = f.angle > CFG.FLIP_REST_DEG * DEG + 0.15;
     if (s < 24 && (Math.abs(f.vel) > 5 || flipperUp) && Math.hypot(ball.vx, ball.vy) < 60) {
-      ball.vx += side === 'left' ? 420 : -420;
+      ball.vx += g.dir * 420;
       ball.vy -= 300;
+    }
+  }
+
+  // -- the upper layer: the ball plays on the deck -------------------------
+
+  function stepSkyBall(ball, dt) {
+    ball.vy += CFG.GRAVITY * dt;
+    const dragK = 1 - 0.15 * dt;
+    ball.vx *= dragK;
+    ball.vy *= dragK;
+    const sp = Math.hypot(ball.vx, ball.vy);
+    if (sp > CFG.MAX_SPEED) {
+      ball.vx = (ball.vx / sp) * CFG.MAX_SPEED;
+      ball.vy = (ball.vy / sp) * CFG.MAX_SPEED;
+    }
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+
+    // The deck is a rectangular room, NOT the main table's top arch: the
+    // arch circle reaches above the ceiling (its top is y≈17), so
+    // constraining the deck ball to it wedged the ball between the arch
+    // and the ceiling at the top corners (e.g. stuck at (600,139) for a
+    // whole game). The room's own ceiling, side walls and floor bound it.
+    // Hard ceiling clamp as a safety net: a ball must never be above the
+    // ceiling, however fast it was moving (a ball pushed above it would
+    // rest on top of the ceiling segment and never come down).
+    if (ball.y < 150) {
+      ball.y = 150;
+      if (ball.vy < 0) ball.vy = -ball.vy * CFG.WALL_REST;
+    }
+
+    // Deck side walls and floor. The floor is solid except the exit gap.
+    for (const seg of GEOMETRY.sky.sideWalls) collideSegment(ball, seg, CFG.WALL_REST, dt);
+    for (const seg of GEOMETRY.sky.floor) collideSegment(ball, seg, CFG.WALL_REST, dt);
+
+    // The sky bumper ("Mata Langit") kicks the ball and pays 500.
+    const sb = GEOMETRY.sky.bumper;
+    if (collideCircle(ball, sb.x, sb.y, sb.r, 0.9)) {
+      w.skyBumperFlash = 1;
+      addScore(CFG.SKY_SCORE.bumper, sb.x, sb.y, '+500');
+      event('langitBumper', sb.x, sb.y, 0, 'MATA LANGIT');
+    }
+
+    checkSkyTriggers(ball);
+  }
+
+  function checkSkyTriggers(ball) {
+    // Feather lanes: B U L. A lane only lights when the ball ENTERS its
+    // ring from outside — a ball parked on a lane after a set resets
+    // must not re-light it on the next substep (that would farm sets).
+    GEOMETRY.sky.lanes.forEach((r, i) => {
+      const inside = Math.hypot(ball.x - r.x, ball.y - r.y) < r.r + CFG.BALL_R;
+      if (!inside) {
+        w.skyLaneOut[i] = true;
+        return;
+      }
+      if (w.skyBulu[i] || !w.skyLaneOut[i]) return;
+      w.skyBulu[i] = true;
+      w.skyLaneOut[i] = false;
+      addScore(CFG.SKY_SCORE.lane, r.x, r.y, '+1.000');
+      event('langitBulu', r.x, r.y, 0, `BULU ${r.letter}`);
+      // The nearest character jumps with joy.
+      let best = null;
+      let bestD = 1e9;
+      for (const c of w.skyChars) {
+        const d = Math.hypot(c.x - r.x, c.y - r.y);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      if (best) best.bounce = 1;
+      checkSkyBulu();
+    });
+
+    // The upper nest: only a slow ball drops in.
+    const sr = GEOMETRY.sky.sarang;
+    const sd = Math.hypot(ball.x - sr.x, ball.y - sr.y);
+    const spd = Math.hypot(ball.vx, ball.vy);
+    const mouth = w.skySarangLit ? CFG.SKY_SARANG_MOUTH_LIT : CFG.SKY_SARANG_MOUTH;
+    if (sd < mouth && spd < CFG.SKY_CAPTURE_SPEED && w.skyBall === null
+      && !(ball.skyImmuneUntil > w.time)) {
+      enterSkySarang(ball);
+      return;
+    }
+
+    // The exit gap: the only way down, and it always lands safe.
+    if (ball.y > CFG.SKY_FLOOR_Y && ball.x >= CFG.SKY_EXIT_X0 && ball.x <= CFG.SKY_EXIT_X1) {
+      exitLangit(ball);
+      return;
+    }
+    // Safety net: a ball that somehow got below the deck floor leaves
+    // through the exit anyway — a ball must never be lost up here.
+    if (ball.y > CFG.SKY_FLOOR_Y + 40) {
+      exitLangit(ball);
     }
   }
 
@@ -713,6 +1004,10 @@ export function createWorld(seed = 1) {
     ball.px = ball.x;
     ball.py = ball.y;
     if (ball.state === 'lane') return;
+    if (ball.state === 'langit') {
+      stepSkyBall(ball, dt);
+      return;
+    }
     if (ball.state === 'riding') {
       const arc = ball.rampSide === 'left' ? GEOMETRY.ramps.left : GEOMETRY.ramps.right;
       const dir = ball.rampSide === 'left' ? 1 : -1;
@@ -818,8 +1113,8 @@ export function createWorld(seed = 1) {
     });
 
     // Flippers throw the ball.
-    collideFlipper(ball, 'left');
-    collideFlipper(ball, 'right');
+    collideFlipper(ball, w.flippers.left, GEOMETRY.flippers.left, CFG.FLIP_LEN);
+    collideFlipper(ball, w.flippers.right, GEOMETRY.flippers.right, CFG.FLIP_LEN);
 
     // Ball against ball, for multiball.
     for (const other of w.balls) {
@@ -952,6 +1247,16 @@ export function createWorld(seed = 1) {
       return;
     }
 
+    // Sky ramp: fast and climbing into the sky mouth rides up to the
+    // bonus room. Checked before the wing ramps: the sky mouth is
+    // lower on the same left wall, so a climbing ball passes it first.
+    const lm = GEOMETRY.sky.mouth;
+    const lmd = Math.hypot(ball.x - lm.x, ball.y - lm.y);
+    if (spd > CFG.RAMP_MIN_SPEED && ball.vy < 0 && lmd < lm.r + 12) {
+      enterLangit(ball);
+      return;
+    }
+
     // Wing ramps: fast and climbing into a mouth rides the arc.
     if (spd > CFG.RAMP_MIN_SPEED && ball.vy < 0) {
       for (const side of ['left', 'right']) {
@@ -994,6 +1299,30 @@ export function createWorld(seed = 1) {
     // Each flipper has its own tap cooldown: in multiball both are
     // needed at once, and one shared cooldown starves the other side.
     for (const ball of w.balls) {
+      if (ball.state === 'langit') {
+        // Mini-flippers on the deck: fire only once the ball is actually
+        // ON one (same rule as the main flippers below). A tap while the
+        // ball is still falling leaves the flipper raised when it
+        // arrives, and the contact lands late in the swing, throwing the
+        // ball up the side it came from. Contact at the start of the
+        // swing throws it up across the deck, toward the far lanes.
+        for (const side of ['left', 'right']) {
+          const g = GEOMETRY.sky.flippers[side];
+          const f = w.skyFlippers[side];
+          const tip = flipperTip(f, g, CFG.SKY_FLIP_LEN);
+          const c = closestOnSegment(g.px, g.py, tip.x, tip.y, ball.x, ball.y);
+          const d = Math.hypot(ball.x - c.x, ball.y - c.y);
+          if (d < 25) {
+            const key = side === 'left' ? 'nextTapL' : 'nextTapR';
+            const pressKey = side === 'left' ? 'pressLeftUntil' : 'pressRightUntil';
+            if (w.time >= w.auto[key]) {
+              w.auto[pressKey] = w.time + 0.09;
+              w.auto[key] = w.time + 0.12;
+            }
+          }
+        }
+        continue;
+      }
       if (ball.state !== 'play') continue;
       const speed = Math.hypot(ball.vx, ball.vy);
       // Fire only once the ball is actually on the flipper: a tap while
@@ -1115,12 +1444,17 @@ export function createWorld(seed = 1) {
     const bites = 4;
     for (let s = 0; s < CFG.SUBSTEPS; s++) {
       for (let m = 0; m < bites; m++) {
-        updateFlipper('left', pressLeft, sub / bites);
-        updateFlipper('right', pressRight, sub / bites);
+        updateFlipper(w.flippers.left, pressLeft, sub / bites);
+        updateFlipper(w.flippers.right, pressRight, sub / bites);
+        updateFlipper(w.skyFlippers.left, pressLeft, sub / bites);
+        updateFlipper(w.skyFlippers.right, pressRight, sub / bites);
         for (const ball of w.balls) {
           if (ball.state === 'play') {
-            collideFlipper(ball, 'left');
-            collideFlipper(ball, 'right');
+            collideFlipper(ball, w.flippers.left, GEOMETRY.flippers.left, CFG.FLIP_LEN);
+            collideFlipper(ball, w.flippers.right, GEOMETRY.flippers.right, CFG.FLIP_LEN);
+          } else if (ball.state === 'langit') {
+            collideFlipper(ball, w.skyFlippers.left, GEOMETRY.sky.flippers.left, CFG.SKY_FLIP_LEN);
+            collideFlipper(ball, w.skyFlippers.right, GEOMETRY.sky.flippers.right, CFG.SKY_FLIP_LEN);
           }
         }
       }
@@ -1173,6 +1507,43 @@ export function createWorld(seed = 1) {
         ball.vy -= 500;
         ball.anchor = null;
         event('unstick', ball.x, ball.y, 0, 'LEPAS');
+      }
+    }
+
+    // Upper layer: a slow ball on the deck is rescued after two
+    // seconds. Once per visit it is lobbed into the upper nest, which
+    // kicks it back out onto a mini-flipper (and can pay the jackpot
+    // when the nest is lit). After that, or if it gets stuck again, it
+    // is pushed toward the exit gap — so it can never sit up there
+    // forever, and a visit always ends.
+    for (const ball of w.balls) {
+      if (ball.state !== 'langit') continue;
+      if (Math.hypot(ball.vx, ball.vy) < 100) {
+        ball.skyStill = (ball.skyStill || 0) + dt;
+        if (ball.skyStill > CFG.SKY_SLOW_TIME) {
+          if (!w.skyLobUsed) {
+            w.skyLobUsed = true;
+            const T = 0.6;
+            ball.vx = (360 - ball.x) / T;
+            ball.vy = (232 - ball.y - 0.5 * CFG.GRAVITY * T * T) / T;
+            event('unstick', ball.x, ball.y, 0, 'LEPAS');
+          } else {
+            // Push gently TOWARD the exit gap (centre x=600): a ball
+            // right of the gap must go left, a ball left of it must go
+            // right. Setting the velocity (not adding to it) keeps the
+            // nudge small enough that the ball falls through the gap
+            // instead of flying over it to the far wall and sitting
+            // there again (a ball at x=650 pushed right just bounced
+            // off the right wall forever).
+            const dir = ball.x < 600 ? 1 : -1;
+            ball.vx = dir * 180;
+            ball.vy = -120;
+            event('unstick', ball.x, ball.y, 0, 'TURUN');
+          }
+          ball.skyStill = 0;
+        }
+      } else {
+        ball.skyStill = 0;
       }
     }
 
@@ -1234,6 +1605,12 @@ export function createWorld(seed = 1) {
       }
     }
 
+    // Upper nest hold: pay, then kick the ball back down onto the deck.
+    if (w.skyBall) {
+      w.skyHold -= dt;
+      if (w.skyHold <= 0) releaseSkySarang();
+    }
+
     // Multiball nest releases.
     while (w.releaseQueue.length > 0 && w.time >= w.releaseQueue[0].at) {
       const rel = w.releaseQueue.shift();
@@ -1273,6 +1650,15 @@ export function createWorld(seed = 1) {
     if (w.ballSaveTimer > 0) w.ballSaveTimer -= dt;
     if (w.tiltTimer > 0) w.tiltTimer -= dt;
     if (w.tallyTimer > 0) w.tallyTimer -= dt;
+    if (w.skySarangTimer > 0) {
+      w.skySarangTimer -= dt;
+      if (w.skySarangTimer <= 0) w.skySarangLit = false;
+    }
+    if (w.rajaTimer > 0) w.rajaTimer -= dt;
+    if (w.skyBumperFlash > 0) w.skyBumperFlash = Math.max(0, w.skyBumperFlash - dt * 3);
+    for (const c of w.skyChars) {
+      if (c.bounce > 0) c.bounce = Math.max(0, c.bounce - dt * 1.5);
+    }
     if (w.multiball) {
       w.multiballTimer -= dt;
       if (w.multiballTimer <= 0) endMultiball();
@@ -1305,6 +1691,30 @@ export function createWorld(seed = 1) {
     checkGar();
   }
 
+  // Staging helper for the screenshot scenes only: put a ball at the
+  // sky ramp mouth moving up fast, and let the real entry rule take it
+  // up to the bonus room.
+  function stageLangit() {
+    const ball = w.balls.find((b) => b.state === 'lane') || w.balls[0];
+    if (!ball) return false;
+    ball.state = 'play';
+    ball.x = 110;
+    ball.y = 560;
+    ball.vx = -60;
+    ball.vy = -1200;
+    ball.px = 110;
+    ball.py = 560;
+    w.plunger.ready = false;
+    w.plunger.charging = false;
+    w.plunger.charge = 0;
+    let guard = 0;
+    while (ball.state === 'play' && guard < 120) {
+      step(CFG.STEP, {}, false);
+      guard += 1;
+    }
+    return ball.state === 'langit';
+  }
+
   // The multiplier the HUD shows right now.
   function currentMultiplier() {
     return multiplier(w.combo.step);
@@ -1312,7 +1722,7 @@ export function createWorld(seed = 1) {
 
   Object.assign(w, {
     reset, serveBall, startGame, startAttract, step,
-    autopilotInput, stageCompleteBanks, currentMultiplier,
+    autopilotInput, stageCompleteBanks, stageLangit, currentMultiplier,
     showMessage, addScore,
   });
   return w;

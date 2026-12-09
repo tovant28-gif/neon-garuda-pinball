@@ -121,6 +121,44 @@ export function createEffects() {
       case 'rollover':
         burst(e.x, e.y, '#6ee7ff', 10, 260, 0.5);
         break;
+      case 'langitEnter':
+        // A burst at the ramp mouth and one where the ball lands on the
+        // deck, so the teleport reads as a climb.
+        burst(110, 500, '#ffd166', 18, 360, 0.7);
+        burst(110, 330, '#ffd166', 18, 360, 0.7);
+        addShake(0.15);
+        break;
+      case 'langitBulu':
+        burst(e.x, e.y, '#ffd166', 12, 300, 0.6);
+        break;
+      case 'langitBumper':
+        burst(e.x, e.y, '#6ee7ff', 16, 340, 0.6);
+        addShake(0.08);
+        break;
+      case 'langitSarangOpen':
+        burst(360, 180, '#57e389', 24, 380, 0.8);
+        break;
+      case 'skySarang':
+        burst(360, 232, '#57e389', 12, 280, 0.6);
+        break;
+      case 'langitSarang':
+        burst(360, 232, '#57e389', 14, 300, 0.6);
+        break;
+      case 'langitJackpot':
+        confetti(360, 232, 50);
+        addShake(0.45);
+        break;
+      case 'langitSuper':
+        confetti(360, 232, 110);
+        addShake(0.9);
+        break;
+      case 'langitExit':
+        burst(600, 360, '#ffd166', 10, 260, 0.5);
+        break;
+      case 'rajaLangit':
+        confetti(360, 200, 80);
+        addShake(0.5);
+        break;
       default:
         break;
     }

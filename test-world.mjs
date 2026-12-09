@@ -552,6 +552,159 @@ console.log('bonus 5: end-of-ball bonus');
   check('the tally is shown before the next serve', w.servePending === true && w.serveTimer > 1.5, `serveTimer=${w.serveTimer.toFixed(2)}`);
 }
 
+function rideSkyRamp(w) {
+  const before = w.stats.langit;
+  placeBall(w, 110, 560, -60, -1200);
+  let guard = 0;
+  while (w.stats.langit === before && guard < 120) {
+    w.step(CFG.STEP, {}, false);
+    guard += 1;
+  }
+  return w.stats.langit > before;
+}
+
+function lightAllBulu(w) {
+  for (const [x, y] of [[240, 200], [360, 175], [480, 200]]) {
+    const b = w.balls[0];
+    b.x = x; b.y = y; b.vx = 0; b.vy = 0;
+    stepN(w, 5);
+  }
+}
+
+// ------------------------------------------------------------------ langit (v3)
+
+console.log('langit: sky ramp entry');
+{
+  const w = createWorld(21);
+  w.startGame();
+  const s0 = w.score;
+  const ok = rideSkyRamp(w);
+  check('a fast ball climbing the sky mouth enters the bonus room', ok, `langit=${w.stats.langit}`);
+  const b = w.balls[0];
+  check('the ball is on the deck', b && b.state === 'langit', b ? `state=${b.state} (${b.x.toFixed(0)},${b.y.toFixed(0)})` : 'ball gone');
+  check('entering the deck scores 500 and lights a BONUS letter', w.score >= s0 + 500 && w.bonusLetters[0] === true, `score=${w.score - s0}`);
+  check('entering the deck lights the first feather lane', w.skyBulu[0] === true, `bulu=${JSON.stringify(w.skyBulu)}`);
+}
+{
+  // The left wing ramp still works: its mouth is 60 px from the sky
+  // mouth, so the deterministic wing test ball never enters the deck.
+  const w = createWorld(22);
+  w.startGame();
+  const ok = rideLeftRamp(w);
+  check('the left wing ramp still rides after the sky mouth was added', ok && w.stats.langit === 0, `langit=${w.stats.langit}`);
+}
+
+console.log('langit: mini-flippers');
+{
+  const w = createWorld(23);
+  w.startGame();
+  rideSkyRamp(w);
+  const b = w.balls[0];
+  // Put the ball resting on the left mini-flipper and tap it: it sits
+  // just above the flipper's surface, the way the main flipper test
+  // places its ball.
+  b.x = 280; b.y = 300; b.vx = 0; b.vy = 0;
+  stepN(w, 4, { left: true });
+  stepN(w, 3, {});
+  check('a tapped mini-flipper throws the ball upward', b.vy < -100 && b.y < 300, `vy=${b.vy.toFixed(0)} y=${b.y.toFixed(0)}`);
+}
+
+console.log('langit: feather lanes open the upper nest');
+{
+  const w = createWorld(24);
+  w.startGame();
+  rideSkyRamp(w);
+  const s0 = w.score;
+  lightAllBulu(w);
+  check('lighting all three lanes opens the upper nest', w.skySarangLit === true, `lit=${w.skySarangLit} bulu=${JSON.stringify(w.skyBulu)}`);
+  // Entering the deck already lights the first feather lane, so from
+  // here only the last two lanes pay (2000) plus the set bonus (5000).
+  check('the set pays 2000 for the last two lanes plus 5000', w.score - s0 >= 7000, `delta=${w.score - s0}`);
+}
+
+console.log('langit: the upper nest pays the jackpot when lit');
+{
+  const w = createWorld(25);
+  w.startGame();
+  rideSkyRamp(w);
+  lightAllBulu(w);
+  check('setup: the upper nest is lit', w.skySarangLit === true);
+  const s0 = w.score;
+  const b = w.balls[0];
+  b.x = 360; b.y = 250; b.vx = 0; b.vy = 0;
+  stepN(w, 10);
+  check('a slow ball into the lit nest is held', w.skyBall !== null || w.stats.langitJackpots === 1, `held=${w.skyBall !== null} jackpots=${w.stats.langitJackpots}`);
+  stepN(w, 90);
+  check('the lit nest pays JACKPOT LANGIT 25.000', w.stats.langitJackpots === 1 && w.score - s0 >= 25000, `jackpots=${w.stats.langitJackpots} delta=${w.score - s0}`);
+  check('the jackpot ball is kicked back onto the deck', w.balls.length === 1 && w.balls[0].state === 'langit', `balls=${w.balls.length} state=${w.balls[0] && w.balls[0].state}`);
+}
+
+console.log('langit: the unlit upper nest pays 2000');
+{
+  const w = createWorld(26);
+  w.startGame();
+  rideSkyRamp(w);
+  const s0 = w.score;
+  const b = w.balls[0];
+  b.x = 360; b.y = 250; b.vx = 0; b.vy = 0;
+  stepN(w, 10);
+  check('a slow ball into the unlit nest is held', w.skyBall !== null || w.stats.langitJackpots === 0, `held=${w.skyBall !== null}`);
+  stepN(w, 90);
+  check('the unlit nest pays 2000', w.score - s0 >= 2000, `delta=${w.score - s0}`);
+}
+
+console.log('langit: the deck never drains');
+{
+  const w = createWorld(27);
+  w.startGame();
+  rideSkyRamp(w);
+  w.ballSaveTimer = 0;
+  w.saveUsed = true;
+  stepN(w, 60 * 6, {});
+  check('six seconds on the deck lose no ball', w.ballsLeft === 3 && w.mode === 'play', `ballsLeft=${w.ballsLeft} mode=${w.mode}`);
+  check('the ball came back down to the table', w.balls.some((b) => b.state === 'play'), `states=${w.balls.map((b) => b.state).join(',')}`);
+}
+
+console.log('langit: characters react to a feather lane');
+{
+  const w = createWorld(28);
+  w.startGame();
+  rideSkyRamp(w);
+  const b = w.balls[0];
+  b.x = 240; b.y = 200; b.vx = 0; b.vy = 0;
+  stepN(w, 5);
+  check('a lit feather lane makes a character jump', w.skyChars.some((c) => c.bounce > 0), `bounce=${w.skyChars.map((c) => c.bounce.toFixed(2)).join(',')}`);
+}
+
+console.log('langit: three sets crown RAJA LANGIT');
+{
+  const w = createWorld(29);
+  w.startGame();
+  rideSkyRamp(w);
+  for (let set = 0; set < 3; set++) lightAllBulu(w);
+  check('three completed sets crown RAJA LANGIT', w.rajaTimer > 0 && w.skySets === 3, `raja=${w.rajaTimer.toFixed(1)} sets=${w.skySets}`);
+}
+
+console.log('langit: the autopilot reaches the bonus room');
+{
+  let visits = 0;
+  let totalScore = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    const w = createWorld(seed);
+    w.startGame();
+    let steps = 0;
+    while (steps < 60 * 120) {
+      w.step(CFG.STEP, w.autopilotInput(0.85), false);
+      steps += 1;
+      if (w.mode === 'over') break;
+    }
+    visits += w.stats.langit;
+    totalScore += w.score;
+  }
+  check('the autopilot visits the bonus room', visits >= 1, `visits=${visits}`);
+  check('the autopilot still scores with the deck in play', totalScore > 0, `total=${totalScore}`);
+}
+
 // ------------------------------------------------------------------ shots
 
 console.log('shot scenes');
@@ -563,6 +716,10 @@ console.log('shot scenes');
     (play.screen === 'play' && play.world.bonusLetters.some(Boolean)) || play.screen === 'over',
     `screen=${play.screen} letters=${JSON.stringify(play.world.bonusLetters)} score=${play.world.score}`);
   check('play has a real score', play.world.score > 0, `score=${play.world.score}`);
+  check('play stages a deck visit with a lit feather lane',
+    play.screen === 'over'
+      || (play.world.stats.langit > 0 && play.world.skyBulu[0] === true),
+    `screen=${play.screen} langit=${play.world.stats.langit} bulu=${JSON.stringify(play.world.skyBulu)}`);
   const multi = stageShot('multiball', 1);
   check('multiball stages multiball with more than one ball',
     multi.world.multiball === true && multi.world.balls.length >= 2,

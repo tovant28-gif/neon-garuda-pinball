@@ -53,6 +53,11 @@ const SOUND_FOR_EVENT = {
   skillshot: 'skillshot', bank: 'bank', garudajaya: 'garudajaya',
   nudge: 'nudge', saucer: 'mystery', saucerKick: 'launch',
   release: 'launch', bonusLetter: 'rollover', gameover: 'drain',
+  langitEnter: 'langitEnter', langitBulu: 'langitBulu',
+  langitBumper: 'langitBumper', langitSarangOpen: 'langitSarangOpen',
+  langitJackpot: 'jackpot', langitSuper: 'superjackpot',
+  langitExit: 'langitExit', rajaLangit: 'rajaLangit',
+  langitSarang: 'mystery', skySarang: 'lock',
 };
 
 function feedEvents(world) {
@@ -75,7 +80,8 @@ function setStatus(world, screen) {
         : `Skor ${world.score}. Bola tersisa ${world.ballsLeft}.`
           + (world.multiball ? ' Multiball!' : '')
           + (world.sayapTimer > 0 ? ' Sayap Emas x3.' : '')
-          + (world.flightTimer > 0 ? ' Terbang x2.' : '');
+          + (world.flightTimer > 0 ? ' Terbang x2.' : '')
+          + (world.rajaTimer > 0 ? ' Raja Langit 2x.' : '');
   if (statusEl.textContent !== text) statusEl.textContent = text;
 }
 

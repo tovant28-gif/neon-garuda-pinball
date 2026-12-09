@@ -120,6 +120,12 @@ export function createAudio() {
     skillshot: () => { tone(1047, 0.15, 'sine', 0.25); tone(1568, 0.25, 'sine', 0.25, 0.08); },
     bank: () => { tone(784, 0.12, 'square', 0.18); tone(1047, 0.18, 'square', 0.18, 0.08); },
     garudajaya: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.25, 'triangle', 0.22, i * 0.09)); },
+    langitEnter: () => { tone(523, 0.15, 'triangle', 0.25, 0, 1047); tone(784, 0.2, 'triangle', 0.2, 0.08, 1568); },
+    langitBulu: () => { tone(988, 0.1, 'sine', 0.22); tone(1319, 0.12, 'sine', 0.15, 0.05); },
+    langitBumper: () => { tone(660, 0.12, 'sine', 0.3, 0, 1100); noise(0.05, 0.12, 2500); },
+    langitSarangOpen: () => { tone(523, 0.12, 'triangle', 0.25); tone(784, 0.2, 'triangle', 0.25, 0.1); },
+    langitExit: () => tone(440, 0.15, 'sine', 0.2, 0, 220),
+    rajaLangit: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.25, 'triangle', 0.22, i * 0.09)); },
     nudge: () => noise(0.06, 0.15, 900),
     click: () => tone(1200, 0.04, 'square', 0.1),
   };

@@ -87,6 +87,44 @@ export const CFG = {
   RAMP_MAX_SPEED: 1500,
   RAMP_EXIT_KEEP: 0.85,
   SAUCER_MAX_SPEED: 1350,
+  // --- Langit Garuda: bonus room on the upper layer (v3) -----------------
+  // The deck is a raised tray across the top band of the table. The ball
+  // reaches it through the sky ramp mouth on the left wall; it can never
+  // drain from up there — it always comes back down the right inlane.
+  SKY_MOUTH: { x: 110, y: 500, r: 28 },
+  SKY_FLOOR_Y: 360,
+  SKY_EXIT_X0: 560,
+  SKY_EXIT_X1: 640,
+  SKY_FLIP_LEN: 70,
+  SKY_LANES: [
+    { x: 240, y: 180, r: 16, letter: 'B' },
+    { x: 360, y: 168, r: 16, letter: 'U' },
+    { x: 480, y: 180, r: 16, letter: 'L' },
+  ],
+  SKY_BUMPER: { x: 360, y: 290, r: 26 },
+  SKY_SARANG: { x: 360, y: 232, r: 24 },
+  SKY_SARANG_MOUTH: 30,
+  SKY_SARANG_MOUTH_LIT: 42,
+  SKY_CAPTURE_SPEED: 800,
+  SKY_HOLD_TIME: 1.0,
+  SKY_SARANG_LIT_TIME: 15,
+  SKY_SLOW_TIME: 2.0,
+  SKY_RAJA_SETS: 3,
+  SKY_RAJA_TIME: 20,
+  // The entry arc lobs the ball up onto the left mini-flipper, so the
+  // deck plays instead of rolling straight along the floor to the exit.
+  SKY_ENTRY: { x: 110, y: 330, vx: 300, vy: -480 },
+  SKY_DECK_H: 1.2,
+  SKY_SCORE: {
+    ramp: 500,
+    lane: 1000,
+    set: 5000,
+    bumper: 500,
+    sarang: 2000,
+    jackpot: 25000,
+    super: 75000,
+  },
+  SKY_JACKPOTS_FOR_SUPER: 4,
   // Locks needed for multiball. Three was the original number, but a
   // bank completes only ~0.4 times per game in real play, so three
   // locks in one game never happened in 100 autopilot games (0/100)
