@@ -116,7 +116,7 @@ export function createHud(canvas) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#8a94c8';
     ctx.font = `bold 13px ${CFG.FONT}`;
-    ctx.fillText(world.saucerLit ? 'SARANG MENYALA' : `KUNCI ${world.locks}/3`, 708, 110);
+    ctx.fillText(world.saucerLit ? 'SARANG MENYALA' : `KUNCI ${world.locks}/${CFG.LOCKS_FOR_MULTIBALL}`, 708, 110);
   }
 
   function drawBanner(world) {

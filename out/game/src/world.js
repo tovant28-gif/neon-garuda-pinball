@@ -43,16 +43,16 @@ export const GEOMETRY = {
     { x: 360, y: 460, r: 32 },
   ],
   rollovers: [
-    { x: 250, y: 250, r: 13, letter: 'U' },
-    { x: 360, y: 235, r: 13, letter: 'D' },
-    { x: 470, y: 250, r: 13, letter: 'A' },
+    { x: 280, y: 250, r: 18, letter: 'U' },
+    { x: 360, y: 235, r: 18, letter: 'D' },
+    { x: 440, y: 250, r: 18, letter: 'A' },
   ],
   // Drop targets spell J A Y A down the left side; standups G A R right.
   dropTargets: [
     { x: 64, y: 500, letter: 'J' },
     { x: 64, y: 550, letter: 'A' },
     { x: 64, y: 600, letter: 'Y' },
-    { x: 64, y: 650, letter: 'A' },
+    { x: 64, y: 620, letter: 'A' },
   ],
   standups: [
     { x: 610, y: 500, letter: 'G' },
@@ -175,6 +175,7 @@ export function createWorld(seed = 1) {
     jaya: [false, false, false, false],
     gar: [false, false, false],
     bankDone: { uda: false, jaya: false, gar: false },
+    garudaJayaPaid: false,
     bankReset: { jaya: 0, gar: 0 },
     bumpers: GEOMETRY.bumpers.map(() => ({ hits: 0, lit: false, flash: 0, cool: 0 })),
     rampLitLeft: false,
@@ -270,6 +271,7 @@ export function createWorld(seed = 1) {
     w.jaya = [false, false, false, false];
     w.gar = [false, false, false];
     w.bankDone = { uda: false, jaya: false, gar: false };
+    w.garudaJayaPaid = false;
     w.bankReset = { jaya: 0, gar: 0 };
     w.bumpers = GEOMETRY.bumpers.map(() => ({ hits: 0, lit: false, flash: 0, cool: 0 }));
     w.rampLitLeft = false;
@@ -366,13 +368,19 @@ export function createWorld(seed = 1) {
 
   // A bank finished: pay, latch it done, and check the full GARUDA JAYA.
   // The bank's letters pop back up 1.2 s later, so it can be earned again.
+  // Any finished bank lights the nest for one lock: the full GARUDA JAYA
+  // still needs all three banks, but a single bank is enough to open the
+  // nest. (Before this, the nest only lit on all three banks, and a
+  // 20-game autoplay never locked a single ball, so multiball — the
+  // game's headline feature — was invisible in real play.)
   function bankCompleted(which, pay, x, y) {
     addScore(pay, x, y, `+${pay.toLocaleString('en-US')}`);
     w.bankDone[which] = true;
     if (which === 'jaya' || which === 'gar') w.bankReset[which] = CFG.BANK_RESET_TIME;
     event('bank', x, y, 0, which === 'uda' ? 'UDA!' : which === 'jaya' ? 'JAYA!' : 'GAR!');
-    if (w.bankDone.uda && w.bankDone.jaya && w.bankDone.gar && !w.saucerLit) {
-      w.saucerLit = true;
+    w.saucerLit = true;
+    if (w.bankDone.uda && w.bankDone.jaya && w.bankDone.gar && !w.garudaJayaPaid) {
+      w.garudaJayaPaid = true;
       addScore(CFG.SCORE.garudaJaya, 360, 560, '+3.000');
       showMessage('GARUDA JAYA! SARANG MENYALA', 2.5);
       event('garudajaya', 360, 560, 0, 'GARUDA JAYA!');
@@ -397,12 +405,23 @@ export function createWorld(seed = 1) {
   }
 
   function clearBanksOnDrain() {
-    w.rollovers = [false, false, false];
-    w.jaya = [false, false, false, false];
-    w.gar = [false, false, false];
+    // A finished bank's letters reset: they already paid out, and the
+    // nest goes dark. An UNFINISHED bank keeps its letters for the
+    // next ball — before this, every drain wiped all progress, so a
+    // bank completed only 0.3 times per game and the multiball nest
+    // almost never lit. Only the completion flags reset as well, so
+    // the end-of-ball bonus cannot pay twice for the same bank and
+    // GARUDA JAYA still has to be earned inside one ball.
+    if (w.bankDone.uda) w.rollovers = [false, false, false];
+    if (w.bankDone.jaya) w.jaya = [false, false, false, false];
+    if (w.bankDone.gar) w.gar = [false, false, false];
     w.bankDone = { uda: false, jaya: false, gar: false };
+    w.garudaJayaPaid = false;
     w.rampLitLeft = false;
-    w.saucerLit = false;
+    // The nest stays lit across a drain: a bank earned the light, and
+    // the light is only spent by a lock. Before this, the light died
+    // with the ball that earned it, so the player almost never got to
+    // use it — the saucer was lit for a few seconds per game at most.
     w.bumpers.forEach((b) => { b.lit = false; b.hits = 0; });
   }
 
@@ -445,17 +464,27 @@ export function createWorld(seed = 1) {
       w.saucerHeldKind = 'lock';
       w.saucerHold = CFG.LOCK_SERVE_TIME;
       addScore(CFG.SCORE.saucerLock, 360, 560, '+1.000');
-      showMessage(`KUNCI ${w.locks}/3`, 1.6);
-      event('lock', 360, 560, 0, `KUNCI ${w.locks}/3`);
-      // The lock uses the banks up: the nest goes dark until the
-      // player completes all three banks again.
+      showMessage(`KUNCI ${w.locks}/${CFG.LOCKS_FOR_MULTIBALL}`, 1.6);
+      event('lock', 360, 560, 0, `KUNCI ${w.locks}/${CFG.LOCKS_FOR_MULTIBALL}`);
+      // The lock uses the lit nest up: the nest goes dark until the
+      // player completes a bank again. It does NOT wipe the other
+      // banks' partial progress — only a finished bank's letters
+      // reset (the same rule as a drain), so the next lock builds on
+      // what is already lit instead of starting every bank from
+      // scratch. Before this, a lock reset all three banks, which
+      // made the second and third locks as hard as the first and
+      // multiball almost unreachable. (The finished bank's letters
+      // must reset here too: UDA's rollovers have no 1.2 s timer,
+      // so without this they would stay lit forever and UDA could
+      // never be earned again.)
       w.saucerLit = false;
+      if (w.bankDone.uda) w.rollovers = [false, false, false];
+      if (w.bankDone.jaya) w.jaya = [false, false, false, false];
+      if (w.bankDone.gar) w.gar = [false, false, false];
       w.bankDone = { uda: false, jaya: false, gar: false };
-      w.rollovers = [false, false, false];
-      w.jaya = [false, false, false, false];
-      w.gar = [false, false, false];
+      w.garudaJayaPaid = false;
       w.rampLitLeft = false;
-      if (w.locks >= 3) {
+      if (w.locks >= CFG.LOCKS_FOR_MULTIBALL) {
         startMultiball();
       } else {
         w.serveTimer = CFG.LOCK_SERVE_TIME;
@@ -476,11 +505,13 @@ export function createWorld(seed = 1) {
     w.locks = 0;
     w.saucerLit = false;
     w.bankDone = { uda: false, jaya: false, gar: false };
+    w.garudaJayaPaid = false;
     addScore(CFG.SCORE.multiballStart, 360, 560, '+5.000');
     showMessage('MULTIBALL! 3 BOLA!', 2.5);
     event('multiball', 360, 560, 0, 'MULTIBALL!');
-    // The three locked balls burst out of the nest, one after another,
-    // with enough sideways speed to reach a flipper. The right side has
+    // The two locked balls burst out of the nest, one after another,
+    // plus a fresh ball, so multiball still puts three balls in play
+    // — with enough sideways speed to reach a flipper. The right side has
     // an outlane and the left does not, so the bursts lean left: a ball
     // that drops straight down from the nest, or down the right edge,
     // falls between the flippers or into the outlane and drains.
@@ -662,6 +693,20 @@ export function createWorld(seed = 1) {
         ball.vy += CFG.FLIP_KICK * dy;
       }
     }
+    // A ball balanced on the pivot feels almost no surface motion, so a
+    // swinging flipper can never throw it: it sits there forever (the
+    // autopilot wedged balls at (481, 939) for whole games, score stuck
+    // at 100). If the ball is slow and touching near the pin while the
+    // flipper is raised or swinging, pinch it off the pin toward the
+    // middle of the table. "Raised" matters as well as "swinging": a
+    // flipper held up has zero velocity, and a ball wedged against it
+    // would otherwise never be freed. The speed gate keeps this from
+    // touching a ball that is already rolling on the flipper.
+    const flipperUp = f.angle > CFG.FLIP_REST_DEG * DEG + 0.15;
+    if (s < 24 && (Math.abs(f.vel) > 5 || flipperUp) && Math.hypot(ball.vx, ball.vy) < 60) {
+      ball.vx += side === 'left' ? 420 : -420;
+      ball.vy -= 300;
+    }
   }
 
   function stepBall(ball, dt) {
@@ -739,6 +784,12 @@ export function createWorld(seed = 1) {
         const len = Math.hypot(nx, ny) || 1;
         ball.vx += (nx / len) * 300;
         ball.vy += (ny / len) * 300;
+        // The kick face is nearly vertical, so its kick is almost purely
+        // sideways: a ball in the pocket between slingshot and divider
+        // bounced face-divider-face ~3 times a second and farmed 50
+        // points a hit for a minute. Every kick also throws the ball
+        // upward now, so it climbs out of the pocket instead of looping.
+        ball.vy -= 260;
         addScore(CFG.SCORE.slingshot, ball.x, ball.y, '+50');
         event('slingshot', ball.x, ball.y, 0, 'SLING');
       }
@@ -826,6 +877,13 @@ export function createWorld(seed = 1) {
     // `idx` indexes the target list; `coolIdx` indexes the shared cooldowns.
     const hitTarget = (list, stateArr, coolIdx, idx, faceSign) => {
       const t = list[idx];
+      // The face is 14 px wide and 34 px tall, matching the box the
+      // renderer draws. Wider faces were tried (20 px): the ball then
+      // perched on the target's top corner — a convex corner with an
+      // upward contact normal — and sat there for seconds, and the
+      // whole game collapsed (bumpers 25 to 5 per game). Keep the
+      // face narrow so a ball sliding down the wall passes it with a
+      // horizontal normal and keeps falling.
       const hw = 7;
       const hh = 17;
       const cx = Math.max(t.x - hw, Math.min(ball.x, t.x + hw));
@@ -874,10 +932,22 @@ export function createWorld(seed = 1) {
       event('spinner', 360, 690, 0, 'ANGIN');
     }
 
-    // Saucer: only a slow ball drops into the nest.
+    // Saucer: only a slow ball drops into the nest. The capture
+    // distance is the ball radius (11) plus the dish radius (26)
+    // minus a hair: the ball drops in when its edge reaches the
+    // dish rim. 1350 px/s still excludes the fastest fly-bys, but it
+    // catches the medium-speed balls that drift through the middle of
+    // the table — before this, the 1100 cap meant the nest was entered
+    // only 0.4 times per game and a lit saucer usually went unused.
+    // has a wider mouth (55 px): the glow draws the ball in, so a
+    // lit saucer is a real target instead of a 36 px accident. A
+    // ball the nest just kicked out is immune for two seconds:
+    // without it, the ball falls straight back through the nest it
+    // came from and farms the mystery forever.
     const sd = Math.hypot(ball.x - 360, ball.y - 560);
     const spd = Math.hypot(ball.vx, ball.vy);
-    if (sd < 30 && spd < CFG.SAUCER_MAX_SPEED && w.saucerHeldKind === null) {
+    const mouth = w.saucerLit ? 55 : 36;
+    if (sd < mouth && spd < CFG.SAUCER_MAX_SPEED && w.saucerHeldKind === null && !(ball.saucerImmuneUntil > w.time)) {
       enterSaucer(ball);
       return;
     }
@@ -944,14 +1014,17 @@ export function createWorld(seed = 1) {
         w.auto.nextTapR = w.time + 0.12;
         w.auto.flipX = undefined;
       } else if (ball.y > 930 && speed < 160) {
-        // A ball settling on a flipper gets shot at once, cooldown or
-        // not: waiting lets it roll off the tip and drain.
+        // A ball settling on a flipper gets shot at once — but as a
+        // tap, not a hold. Re-arming the press every step held the
+        // flipper up forever (angle stuck at 25, velocity 0), which
+        // wedged the ball against the pin instead of shooting it.
+        // The tap cooldown makes the flipper actually swing.
         const dl = Math.hypot(ball.x - 240, ball.y - 950);
         const dr = Math.hypot(ball.x - 480, ball.y - 950);
-        if (dl < 130) {
+        if (dl < 130 && w.time >= w.auto.nextTapL) {
           w.auto.pressLeftUntil = w.time + 0.09;
           w.auto.nextTapL = w.time + 0.12;
-        } else if (dr < 130) {
+        } else if (dr < 130 && w.time >= w.auto.nextTapR) {
           w.auto.pressRightUntil = w.time + 0.09;
           w.auto.nextTapR = w.time + 0.12;
         }
@@ -1058,9 +1131,17 @@ export function createWorld(seed = 1) {
     // from the flippers is wedged between rails (the divider top and
     // the slingshot leave a ball-sized notch). Nudge it free; a ball
     // resting on a flipper is never touched.
+    // A second trap is a ball that keeps moving but never leaves a
+    // small pocket — it wanders inside one 70 px box for a minute
+    // (measured: the left slingshot pocket, ~3 slingshot hits a
+    // second). Track an anchor per ball: if it stays inside the box
+    // for five seconds, kick it up the table. Position alone decides:
+    // a live ball (bumpers, ramps, orbits) always travels farther
+    // than 70 px in five seconds, so live play is never touched.
     for (const ball of w.balls) {
       if (ball.state !== 'play' || ball.y > 900) {
         ball.still = 0;
+        ball.anchor = null;
         continue;
       }
       if (Math.hypot(ball.vx, ball.vy) < 8) {
@@ -1069,10 +1150,29 @@ export function createWorld(seed = 1) {
           ball.vx += (w.rng() - 0.5) * 320;
           ball.vy -= 220;
           ball.still = 0;
+          ball.anchor = null;
           event('unstick', ball.x, ball.y, 0, 'LEPAS');
         }
       } else {
         ball.still = 0;
+      }
+      if (!ball.anchor) {
+        ball.anchor = { x: ball.x, y: ball.y, at: w.time };
+      } else if (Math.hypot(ball.x - ball.anchor.x, ball.y - ball.anchor.y) > 70) {
+        ball.anchor = { x: ball.x, y: ball.y, at: w.time };
+      } else if (w.time - ball.anchor.at > 5) {
+        // The pocket is too tight for a velocity kick alone: the ball
+        // hits a rail within a few pixels and the kick dies. Lift the
+        // ball out of the pocket and throw it toward the open table.
+        // This only ever fires after five seconds confined in one
+        // 70 px box, which never happens in live play.
+        const toward = ball.x < 360 ? 1 : -1;
+        ball.x += toward * 60;
+        ball.y -= 90;
+        ball.vx = toward * 350;
+        ball.vy -= 500;
+        ball.anchor = null;
+        event('unstick', ball.x, ball.y, 0, 'LEPAS');
       }
     }
 
@@ -1115,11 +1215,14 @@ export function createWorld(seed = 1) {
           if (ball) {
             // Kick out hard: the ball must come back down faster than
             // the nest's capture speed, or it drops straight back in
-            // and farms the mystery forever.
+            // and farms the mystery forever. The kick is -1400 so the
+            // return speed still beats the 1350 capture speed, and
+            // the two-second immunity covers the trip either way.
             ball.x = 360;
             ball.y = 560;
             ball.vx = (w.rng() - 0.5) * 700;
-            ball.vy = -1100;
+            ball.vy = -1400;
+            ball.saucerImmuneUntil = w.time + 2.0;
             ball.state = 'play';
             w.balls.push(ball);
             addScore(CFG.SCORE.saucerKick, 360, 560, '+100');
@@ -1138,6 +1241,10 @@ export function createWorld(seed = 1) {
         x: 360, y: 560, vx: rel.vx, vy: rel.vy,
         px: 360, py: 560, state: 'play', riding: null,
         rampAngle: 0, rampSpeed: 0, rampSide: null,
+        // Immune to the nest for two seconds: the release speeds
+        // (950–1100) are below the capture speed, so without this
+        // each released ball would drop straight back into the nest.
+        saucerImmuneUntil: w.time + 2.0,
       });
       event('release', 360, 560, 0, 'BOLA KELUAR');
     }

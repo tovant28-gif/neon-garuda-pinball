@@ -20,7 +20,10 @@ dan gamenya jalan luring di desktop Chrome.
 - **Dua ramp sayap** — sayap kiri merah muda-emas dan sayap kanan cyan-emas —
   yang dilalui bola seperti menaiki busur.
 - **Bank target UDA, JAYA, dan GAR**: tiga rollover di atas, empat drop target
-  di kiri, tiga standup di kanan. Menyelesaikan ketiganya menyalakan sarang.
+  di kiri, tiga standup di kanan. Menyelesaikan satu bank saja sudah
+  menyalakan sarang; menyelesaikan ketiganya memberi bonus GARUDA JAYA 3.000.
+  Progres bank yang belum selesai tidak hilang saat bola habis — hanya bank
+  yang sudah selesai yang dihitung ulang.
 - **Sarang di tengah meja**: tempat bola dikunci dan tempat misteri dibagikan.
 - **Spinner** di jalur kanan, **slingshot** di atas flipper, dan satu
   **outlane** di kanan — kiri sengaja dibuat aman.
@@ -32,13 +35,14 @@ dan gamenya jalan luring di desktop Chrome.
 1. **Huruf BONUS** — setiap kali bola menaiki ramp, satu huruf menyala:
    B-O-N-U-S. Lima huruf lengkap memberi satu bola ekstra.
 2. **Sarang Misteri** — bola yang masuk sarang saat sarang belum menyala
-   mendapat hadiah acak: 5.000 poin, bola ekstra, pengali ganda 30 detik,
-   kunci instan, atau huruf BONUS gratis.
-3. **Super Jackpot 50.000** — kunci tiga bola di sarang untuk memulai
-   multiball. Selama multiball, setiap ramp memberi jackpot 5.000, dan ramp
+   mendapat hadiah acak: 5.000 poin, huruf BONUS gratis, ball save 10 detik,
+   pengali 2x selama 10 detik, atau bumper emas 15 detik.
+3. **Super Jackpot 50.000** — kunci dua bola di sarang untuk memulai
+   multiball (tiga bola langsung main: dua yang terkunci plus satu bola
+   baru). Selama multiball, setiap ramp memberi jackpot 10.000, dan ramp
    keempat dalam satu multiball membayar Super Jackpot 50.000 sekaligus.
 4. **Sayap Emas x3** — naiki kedua ramp sayap dalam 10 detik dan semua poin
-   berlipat tiga selama 20 detik.
+   berlipat tiga selama 30 detik.
 5. **Bonus akhir bola** — saat bola habis, huruf BONUS yang belum menyala,
    bank yang selesai, dan bola bumper yang menyala dihitung jadi bonus
    penutup sebelum bola berikutnya diserve.
@@ -79,7 +83,7 @@ Fisika dan aturannya diuji tanpa browser, dengan Node:
 node test-world.mjs
 ```
 
-59 pemeriksaan: serve dan launch, flipper, bumper, rollover, ketiga bank,
+91 pemeriksaan: serve dan launch, flipper, bumper, rollover, ketiga bank,
 kunci dan multiball, ramp, ball save, kelima sistem bonus, dan empat adegan
 screenshot — termasuk satu game autopilot 180 detik yang selesai tanpa crash
 dan mencetak skor.

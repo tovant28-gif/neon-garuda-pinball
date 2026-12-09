@@ -86,7 +86,14 @@ export const CFG = {
   RAMP_MIN_SPEED: 480,
   RAMP_MAX_SPEED: 1500,
   RAMP_EXIT_KEEP: 0.85,
-  SAUCER_MAX_SPEED: 900,
+  SAUCER_MAX_SPEED: 1350,
+  // Locks needed for multiball. Three was the original number, but a
+  // bank completes only ~0.4 times per game in real play, so three
+  // locks in one game never happened in 100 autopilot games (0/100)
+  // and the whole jackpot chain — jackpot, super jackpot 50.000 —
+  // never triggered. Two locks still needs two finished banks, and
+  // multiball still puts three balls in play (two locked, one fresh).
+  LOCKS_FOR_MULTIBALL: 2,
   MYSTERY_HOLD_TIME: 1.0,
   SAYAP_WINDOW: 10,
   SAYAP_TIME: 30,

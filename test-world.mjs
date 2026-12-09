@@ -122,6 +122,55 @@ console.log('flipper');
   check('a tapped flipper throws the ball upward', b && b.vy < -300 && b.y < 960, b ? `vy=${b.vy.toFixed(0)} y=${b.y.toFixed(0)}` : 'ball gone');
 }
 
+console.log('flipper pinch frees a pivot-balanced ball');
+{
+  const w = createWorld(42);
+  w.startGame();
+  // A ball balanced on the right flipper's pin: the flipper surface
+  // barely moves there, so without a pinch it sits forever.
+  placeBall(w, 481, 939, 0, 0);
+  for (let i = 0; i < 120; i++) {
+    w.step(CFG.STEP, { right: i % 8 < 5 }, false);
+    const b = w.balls[0];
+    if (!b || b.y < 880 || Math.abs(b.x - 481) > 60) break;
+  }
+  const b = w.balls[0];
+  check('a tap frees the ball from the pivot', b && (b.y < 880 || Math.abs(b.x - 481) > 60),
+    b ? `(${b.x.toFixed(0)},${b.y.toFixed(0)})` : 'ball gone');
+}
+{
+  // The real-play case: the flipper is HELD up (angle stuck at 25,
+  // velocity 0), so a swing-only pinch would never fire.
+  const w = createWorld(47);
+  w.startGame();
+  placeBall(w, 481, 939, 0, 0);
+  for (let i = 0; i < 120; i++) {
+    w.step(CFG.STEP, { right: true }, false);
+    const b = w.balls[0];
+    if (!b || b.y < 880 || Math.abs(b.x - 481) > 60) break;
+  }
+  const b = w.balls[0];
+  check('a held flipper still frees the ball from the pivot', b && (b.y < 880 || Math.abs(b.x - 481) > 60),
+    b ? `(${b.x.toFixed(0)},${b.y.toFixed(0)})` : 'ball gone');
+}
+
+console.log('slingshot pocket frees a slow ball');
+{
+  const w = createWorld(43);
+  w.startGame();
+  placeBall(w, 205, 855, 0, 0);
+  let slings = 0;
+  let escaped = false;
+  for (let i = 0; i < 60 * 8; i++) {
+    w.step(CFG.STEP, {}, false);
+    for (const e of w.events) if (e.type === 'slingshot') slings += 1;
+    const b = w.balls[0];
+    if (!b || b.y < 700 || b.x > 320) { escaped = true; break; }
+  }
+  check('the ball escapes the slingshot pocket', escaped, `slings=${slings}`);
+  check('the pocket does not farm slingshot hits', slings < 12, `slings=${slings}`);
+}
+
 console.log('bumper');
 {
   const w = createWorld(3);
@@ -137,7 +186,7 @@ console.log('rollover');
 {
   const w = createWorld(4);
   w.startGame();
-  placeBall(w, 250, 280, 0, -300);
+  placeBall(w, 280, 280, 0, -300);
   stepN(w, 30);
   check('a rollover lights', w.rollovers[0] === true);
   check('a rollover scores 150', w.score >= 150, `score=${w.score}`);
@@ -148,7 +197,7 @@ console.log('drop targets complete JAYA');
   const w = createWorld(5);
   w.startGame();
   const s0 = w.score;
-  for (const y of [500, 550, 600, 650]) hitFaceTarget(w, 110, y, -300);
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300);
   check('all four drop targets are down', w.jaya.every(Boolean), JSON.stringify(w.jaya));
   check('JAYA pays its bank bonus', w.score >= s0 + 4 * 250 + 1500, `score=${w.score - s0}`);
 }
@@ -167,15 +216,36 @@ console.log('GARUDA JAYA lights the saucer');
 {
   const w = createWorld(7);
   w.startGame();
-  for (const [x, y] of [[250, 265], [360, 265], [470, 265]]) {
+  for (const [x, y] of [[280, 265], [360, 265], [440, 265]]) {
     placeBall(w, x, y, 0, -300);
     stepN(w, 30);
   }
   check('UDA rollovers light', w.rollovers.every(Boolean), JSON.stringify(w.rollovers));
-  for (const y of [500, 550, 600, 650]) hitFaceTarget(w, 110, y, -300);
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300);
   for (const y of [500, 550, 600]) hitFaceTarget(w, 570, y, 300);
   check('the saucer lights on GARUDA JAYA', w.saucerLit === true);
   check('GARUDA JAYA pays 3000 on top of the banks', w.score >= 2000 + 1500 + 1500 + 3000, `score=${w.score}`);
+}
+
+console.log('one finished bank lights the saucer');
+{
+  const w = createWorld(44);
+  w.startGame();
+  const s0 = w.score;
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300);
+  check('JAYA alone lights the saucer', w.saucerLit === true);
+  check('one bank does not pay the GARUDA JAYA 3000', w.score - s0 >= 2500 && w.score - s0 < 5500, `delta=${w.score - s0}`);
+  // Completing the other two banks pays the 3000 exactly once.
+  for (const y of [500, 550, 600]) hitFaceTarget(w, 570, y, 300);
+  for (const [x, y] of [[280, 265], [360, 265], [440, 265]]) {
+    placeBall(w, x, y, 0, -300);
+    stepN(w, 30);
+  }
+  check('GARUDA JAYA paid once on all three banks', w.garudaJayaPaid === true && w.saucerLit === true);
+  const s1 = w.score;
+  stepN(w, 120); // the bank letters pop back up after 1.2 s
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300); // JAYA again
+  check('a second JAYA does not pay the 3000 again', w.score - s1 >= 2500 && w.score - s1 < 5500, `delta=${w.score - s1}`);
 }
 
 console.log('saucer lock');
@@ -191,17 +261,115 @@ console.log('saucer lock');
   check('the next ball is served after a lock', w.balls.some((b) => b.state === 'lane'), `balls=${w.balls.length}`);
 }
 
-console.log('three locks start multiball');
+console.log('a lock after a single bank');
+{
+  const w = createWorld(46);
+  w.startGame();
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300);
+  check('JAYA alone lights the saucer for a lock', w.saucerLit === true);
+  const ok = steerIntoNest(w);
+  check('a slow ball into the lit nest locks after one bank', ok && w.locks === 1, `locks=${w.locks}`);
+}
+
+console.log('unfinished bank progress survives a drain');
+{
+  const w = createWorld(50);
+  w.startGame();
+  launchFull(w);
+  for (const y of [500, 550]) hitFaceTarget(w, 110, y, -300);
+  check('two JAYA targets are down before the drain', w.jaya.filter(Boolean).length === 2, JSON.stringify(w.jaya));
+  w.ballSaveTimer = 0;
+  placeBall(w, 360, 1040, 0, 300);
+  stepN(w, 30);
+  check('the drain ends the ball, not the game', w.mode === 'play' && w.ballsLeft === 2, `mode=${w.mode} ballsLeft=${w.ballsLeft}`);
+  check('the two JAYA letters are still down', w.jaya.filter(Boolean).length === 2, JSON.stringify(w.jaya));
+  check('the saucer is dark after the drain', w.saucerLit === false);
+}
+
+console.log('a finished bank resets on drain');
+{
+  const w = createWorld(51);
+  w.startGame();
+  launchFull(w);
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300);
+  check('JAYA is done before the drain', w.bankDone.jaya === true);
+  w.ballSaveTimer = 0;
+  placeBall(w, 360, 1040, 0, 300);
+  stepN(w, 30);
+  check('JAYA letters reset after the drain', w.jaya.every((t) => !t), JSON.stringify(w.jaya));
+  check('the JAYA flag resets after the drain', w.bankDone.jaya === false);
+}
+
+console.log('the nest mouth accepts a slow ball at its rim');
+{
+  const w = createWorld(52);
+  w.startGame();
+  // 35 px from the nest centre: outside the old 30 px mouth, inside
+  // the dish rim (ball radius 11 + dish radius 26 = 37).
+  placeBall(w, 395, 560, 0, 0);
+  stepN(w, 10);
+  check('a slow ball at 35 px drops into the nest', w.saucerHeldKind === 'mystery', `held=${w.saucerHeldKind}`);
+}
+{
+  const w = createWorld(53);
+  w.startGame();
+  placeBall(w, 395, 560, 1500, 0);
+  stepN(w, 10);
+  check('a fast ball at 35 px flies past the nest', w.saucerHeldKind === null, `held=${w.saucerHeldKind}`);
+}
+
+console.log('the lit nest stays lit across a drain');
+{
+  const w = createWorld(54);
+  w.startGame();
+  launchFull(w);
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300);
+  check('JAYA lights the nest before the drain', w.saucerLit === true);
+  w.ballSaveTimer = 0;
+  placeBall(w, 360, 1040, 0, 300);
+  stepN(w, 30);
+  check('the nest is still lit after the drain', w.saucerLit === true);
+  check('the finished bank itself still resets', w.bankDone.jaya === false);
+}
+
+console.log('a lit nest has a wider mouth');
+{
+  const w = createWorld(55);
+  w.startGame();
+  w.stageCompleteBanks();
+  check('staging lights the nest', w.saucerLit === true);
+  // 50 px from the centre: outside the dark 36 px mouth, inside the
+  // lit 55 px mouth.
+  placeBall(w, 410, 560, 0, 0);
+  stepN(w, 10);
+  check('a slow ball at 50 px locks into the lit nest', w.locks === 1, `locks=${w.locks}`);
+}
+
+console.log('a lock keeps the other banks partial progress');
+{
+  const w = createWorld(56);
+  w.startGame();
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300);
+  check('JAYA lights the nest', w.saucerLit === true);
+  for (const y of [500, 550]) hitFaceTarget(w, 570, y, 300);
+  check('two GAR standups are down before the lock', w.gar.filter(Boolean).length === 2, JSON.stringify(w.gar));
+  const ok = steerIntoNest(w);
+  check('the ball locks', ok && w.locks === 1, `locks=${w.locks}`);
+  check('the two GAR standups are still down after the lock', w.gar.filter(Boolean).length === 2, JSON.stringify(w.gar));
+  check('the finished JAYA letters reset after the lock', w.jaya.every((t) => !t), JSON.stringify(w.jaya));
+}
+
+console.log('two locks start multiball');
 {
   const w = createWorld(9);
   w.startGame();
   let locked = 0;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     w.stageCompleteBanks();
     if (steerIntoNest(w)) locked += 1;
     if (w.multiball) break;
   }
-  check('three locks land', locked === 3, `locked=${locked}`);
+  check('two locks land', locked === 2, `locked=${locked}`);
   check('multiball starts', w.multiball === true);
   stepN(w, 90);
   check('multiball puts three balls in play', w.balls.length === 3, `balls=${w.balls.length}`);
@@ -243,6 +411,31 @@ console.log('three drains end the game');
     stepN(w, 120); // the next ball is served
   }
   check('three real drains end the game', w.mode === 'over' && w.ballsLeft === 0, `mode=${w.mode} ballsLeft=${w.ballsLeft}`);
+}
+
+console.log('autopilot banks complete across games');
+{
+  // Five 120 s autopilot games: banks must actually complete in real
+  // play (before the drain/bank fixes this was 0.3 per game, and the
+  // multiball nest almost never lit).
+  let banks = 0;
+  let entries = 0;
+  for (let seed = 1; seed <= 5; seed++) {
+    const w = createWorld(seed);
+    w.startGame();
+    let steps = 0;
+    while (steps < 60 * 120) {
+      w.step(CFG.STEP, w.autopilotInput(0.85), false);
+      steps += 1;
+      for (const e of w.events) {
+        if (e.type === 'bank') banks += 1;
+        if (e.type === 'saucer' || e.type === 'lock') entries += 1;
+      }
+      if (w.mode === 'over') break;
+    }
+  }
+  check('banks complete in autopilot play', banks >= 3, `banks=${banks}`);
+  check('the nest is entered in autopilot play', entries >= 1, `entries=${entries}`);
 }
 
 console.log('180-second autopilot game');
@@ -287,6 +480,10 @@ console.log('bonus 2: the mystery nest');
   check('the mystery draws one of five rewards', ['points', 'letter', 'save', 'mult', 'gold'].includes(w.mysteryReward), `reward=${w.mysteryReward}`);
   check('the mystery ball is kicked back out', w.balls.length === 1 && w.balls[0].state === 'play', `balls=${w.balls.length}`);
   check('the mystery is counted', w.stats.mystery === 1);
+  // The kicked-out ball falls back through the nest it came from:
+  // it must not drop straight back in and farm the mystery.
+  stepN(w, 180);
+  check('the kicked-out ball does not re-enter the nest', w.stats.mystery === 1, `mystery=${w.stats.mystery}`);
   void s0;
 }
 
@@ -338,7 +535,7 @@ console.log('bonus 5: end-of-ball bonus');
   w.startGame();
   rideLeftRamp(w);
   rideLeftRamp(w); // two BONUS letters lit, three unlit
-  for (const y of [500, 550, 600, 650]) hitFaceTarget(w, 110, y, -300); // JAYA done
+  for (const y of [500, 550, 600, 620]) hitFaceTarget(w, 110, y, -300); // JAYA done
   for (let i = 0; i < 3; i++) { // light one bumper orb
     placeBall(w, 290, 420, 0, -300);
     stepN(w, 30);

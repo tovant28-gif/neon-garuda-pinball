@@ -47,7 +47,7 @@ function makePlayfieldTexture() {
 
   // A soft gold glow behind the Garuda.
   const glow = g.createRadialGradient(360, 480, 40, 360, 480, 420);
-  glow.addColorStop(0, 'rgba(255, 209, 102, 0.20)');
+  glow.addColorStop(0, 'rgba(255, 209, 102, 0.30)');
   glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
   g.fillStyle = glow;
   g.fillRect(0, 0, 720, 1080);
@@ -55,8 +55,8 @@ function makePlayfieldTexture() {
   // The Garuda: sweeping wings drawn as filled curves, gold and faint.
   g.save();
   g.translate(360, 500);
-  g.fillStyle = 'rgba(255, 209, 102, 0.16)';
-  g.strokeStyle = 'rgba(255, 209, 102, 0.55)';
+  g.fillStyle = 'rgba(255, 209, 102, 0.30)';
+  g.strokeStyle = 'rgba(255, 209, 102, 0.8)';
   g.lineWidth = 3;
   // Left wing sweeping up to the top-left.
   g.beginPath();
@@ -354,7 +354,7 @@ export function createRenderer(canvas) {
     const ringMat = new THREE.MeshPhongMaterial({
       color: 0x6ee7ff, emissive: 0x0a2a33, shininess: 60,
     });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 24), ringMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 8, 24), ringMat);
     ring.rotation.x = Math.PI / 2;
     group.add(ring);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -427,9 +427,9 @@ export function createRenderer(canvas) {
     const group = new THREE.Group();
     const arcLen = Math.abs(r.to - r.from);
     const track = new THREE.Mesh(
-      new THREE.TorusGeometry(GEOMETRY.ramps.radius * S, 0.09, 8, 48, arcLen),
+      new THREE.TorusGeometry(GEOMETRY.ramps.radius * S, 0.075, 8, 48, arcLen),
       new THREE.MeshPhongMaterial({
-        color: mouthColor, emissive: 0x8a6d2f, shininess: 70, transparent: true, opacity: 0.9,
+        color: mouthColor, emissive: 0x8a6d2f, shininess: 70, transparent: true, opacity: 0.6,
       }),
     );
     track.rotation.x = Math.PI / 2;
@@ -488,14 +488,17 @@ export function createRenderer(canvas) {
     right: addFlipper('right'),
   };
 
-  // Chrome ball, with a blob shadow on the table.
+  // Chrome ball, with a blob shadow on the table. The mesh is drawn
+  // bigger than the physics ball (0.16 vs 0.11 world units) and carries
+  // a gold glow, so it reads clearly at screenshot size on the dark
+  // table instead of vanishing as a white speck.
   const ballMat = new THREE.MeshPhongMaterial({
-    color: 0xffffff, shininess: 140, specular: 0xffffff,
+    color: 0xffe9a8, emissive: 0x6b4d0f, shininess: 140, specular: 0xffffff,
   });
-  const ballGeo = new THREE.SphereGeometry(0.11, 18, 14);
-  const shadowGeo = new THREE.CircleGeometry(0.15, 16);
+  const ballGeo = new THREE.SphereGeometry(0.16, 18, 14);
+  const shadowGeo = new THREE.CircleGeometry(0.2, 16);
   const shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false,
+    color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false,
   });
   const ballPool = [];
   for (let i = 0; i < 5; i++) {
