@@ -47,17 +47,17 @@ function makePlayfieldTexture() {
 
   // A soft gold glow behind the Garuda.
   const glow = g.createRadialGradient(360, 480, 40, 360, 480, 420);
-  glow.addColorStop(0, 'rgba(255, 209, 102, 0.30)');
+  glow.addColorStop(0, 'rgba(255, 209, 102, 0.38)');
   glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
   g.fillStyle = glow;
   g.fillRect(0, 0, 720, 1080);
 
-  // The Garuda: sweeping wings drawn as filled curves, gold and faint.
+  // The Garuda: sweeping wings drawn as filled curves, gold and bright.
   g.save();
   g.translate(360, 500);
-  g.fillStyle = 'rgba(255, 209, 102, 0.30)';
-  g.strokeStyle = 'rgba(255, 209, 102, 0.8)';
-  g.lineWidth = 3;
+  g.fillStyle = 'rgba(255, 209, 102, 0.65)';
+  g.strokeStyle = 'rgba(255, 209, 102, 1.0)';
+  g.lineWidth = 4;
   // Left wing sweeping up to the top-left.
   g.beginPath();
   g.moveTo(0, 40);
@@ -101,9 +101,32 @@ function makePlayfieldTexture() {
   g.lineTo(52, -44);
   g.lineTo(18, -36);
   g.closePath();
-  g.fillStyle = 'rgba(255, 209, 102, 0.7)';
+  g.fillStyle = 'rgba(255, 209, 102, 0.9)';
   g.fill();
   g.restore();
+
+  // Lit orbit inserts across the middle of the table (y 400-700), so the
+  // space between the bumpers and the nest reads as a glowing pattern
+  // instead of empty starfield: two gold orbit rings with bright nodes.
+  g.strokeStyle = 'rgba(255, 209, 102, 0.5)';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(360, 480, 210, 0, Math.PI * 2);
+  g.stroke();
+  g.strokeStyle = 'rgba(255, 209, 102, 0.35)';
+  g.lineWidth = 3;
+  g.setLineDash([14, 10]);
+  g.beginPath();
+  g.arc(360, 480, 150, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = 'rgba(255, 226, 154, 0.9)';
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 + 0.4;
+    g.beginPath();
+    g.arc(360 + 210 * Math.cos(a), 480 + 210 * Math.sin(a), 6, 0, Math.PI * 2);
+    g.fill();
+  }
 
   // Island shapes along the bottom edge.
   g.fillStyle = 'rgba(46, 90, 62, 0.85)';
@@ -203,7 +226,7 @@ export function createRenderer(canvas) {
   // Camera below the table near the flippers, looking up at about 55-60
   // degrees. The view offset frames the table in the lower 1080 rows,
   // leaving the top 120 rows for the HUD backglass.
-  const camera = new THREE.PerspectiveCamera(50, 720 / 1200, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(55, 720 / 1200, 0.1, 100);
   camera.setViewOffset(720, 1200, 0, 120, 720, 1080);
   const CAM_HOME = new THREE.Vector3(0, 4.7, 8.9);
   const CAM_LOOK = new THREE.Vector3(0, 0, -0.7);
@@ -335,14 +358,16 @@ export function createRenderer(canvas) {
   });
 
   // Targets: small boxes with their letter, sinking when knocked down.
+  // The letter glows bright when its bank slot is lit and stays dim
+  // otherwise, so the bank progress reads on the table, not in the HUD.
   const targetMeshes = [];
   function addTarget(t, letter) {
     const tex = makeLetterTexture(letter);
     const mat = new THREE.MeshPhongMaterial({ map: tex, shininess: 30 });
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.06), mat);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.08), mat);
     mesh.position.set(WX(t.x), 0.17, WZ(t.y));
     scene.add(mesh);
-    targetMeshes.push(mesh);
+    targetMeshes.push({ mesh, mat });
   }
   GEOMETRY.dropTargets.forEach((t) => addTarget(t, t.letter));
   GEOMETRY.standups.forEach((t) => addTarget(t, t.letter));
@@ -354,17 +379,18 @@ export function createRenderer(canvas) {
     const ringMat = new THREE.MeshPhongMaterial({
       color: 0x6ee7ff, emissive: 0x0a2a33, shininess: 60,
     });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 8, 24), ringMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 8, 24), ringMat);
     ring.rotation.x = Math.PI / 2;
     group.add(ring);
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    const spriteMat = new THREE.SpriteMaterial({
       map: makeTextTexture(r.letter, '#6ee7ff', 40), transparent: true, depthWrite: false,
-    }));
+    });
+    const sprite = new THREE.Sprite(spriteMat);
     sprite.position.y = 0.12;
-    sprite.scale.set(0.22, 0.22, 1);
+    sprite.scale.set(0.3, 0.3, 1);
     group.add(sprite);
     scene.add(group);
-    return { ringMat, sprite };
+    return { ringMat, spriteMat };
   });
 
   // Spinner: a thin bar on a centre post, spun by the ball.
@@ -427,9 +453,9 @@ export function createRenderer(canvas) {
     const group = new THREE.Group();
     const arcLen = Math.abs(r.to - r.from);
     const track = new THREE.Mesh(
-      new THREE.TorusGeometry(GEOMETRY.ramps.radius * S, 0.075, 8, 48, arcLen),
+      new THREE.TorusGeometry(GEOMETRY.ramps.radius * S, 0.11, 8, 48, arcLen),
       new THREE.MeshPhongMaterial({
-        color: mouthColor, emissive: 0x8a6d2f, shininess: 70, transparent: true, opacity: 0.6,
+        color: mouthColor, emissive: 0x8a6d2f, shininess: 70, transparent: true, opacity: 0.8,
       }),
     );
     track.rotation.x = Math.PI / 2;
@@ -443,7 +469,7 @@ export function createRenderer(canvas) {
     const mouthMat = new THREE.MeshPhongMaterial({
       color: mouthColor, emissive: 0x8a6d2f, shininess: 80,
     });
-    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 24), mouthMat);
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 24), mouthMat);
     mouth.rotation.x = Math.PI / 2;
     mouth.position.set(WX(r.mouth.x), height, WZ(r.mouth.y));
     group.add(mouth);
@@ -538,11 +564,11 @@ export function createRenderer(canvas) {
   const skyMouthMat = new THREE.MeshPhongMaterial({
     color: 0xffd166, emissive: 0x8a6d2f, shininess: 80,
   });
-  const skyMouth = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 24), skyMouthMat);
+  const skyMouth = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.065, 8, 24), skyMouthMat);
   skyMouth.rotation.x = Math.PI / 2;
   skyMouth.position.set(WX(110), 0.12, WZ(500));
   scene.add(skyMouth);
-  const skyEntry = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 24), skyMouthMat);
+  const skyEntry = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 24), skyMouthMat);
   skyEntry.rotation.x = Math.PI / 2;
   skyEntry.position.set(WX(110), SKY_H + 0.03, WZ(330));
   scene.add(skyEntry);
@@ -579,17 +605,18 @@ export function createRenderer(canvas) {
     const ringMat = new THREE.MeshPhongMaterial({
       color: 0xffd166, emissive: 0x8a6d2f, shininess: 60,
     });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 24), ringMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 24), ringMat);
     ring.rotation.x = Math.PI / 2;
     group.add(ring);
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    const spriteMat = new THREE.SpriteMaterial({
       map: makeTextTexture(r.letter, '#ffd166', 40), transparent: true, depthWrite: false,
-    }));
+    });
+    const sprite = new THREE.Sprite(spriteMat);
     sprite.position.y = 0.12;
-    sprite.scale.set(0.2, 0.2, 1);
+    sprite.scale.set(0.26, 0.26, 1);
     group.add(sprite);
     scene.add(group);
-    return { ringMat };
+    return { ringMat, spriteMat };
   });
 
   // Mata Langit bumper: a cyan-gold orb on the deck.
@@ -761,14 +788,15 @@ export function createRenderer(canvas) {
   };
 
   // Chrome ball, with a blob shadow on the table. The mesh is drawn
-  // bigger than the physics ball (0.16 vs 0.11 world units) and carries
+  // bigger than the physics ball (0.21 vs 0.11 world units) and carries
   // a gold glow, so it reads clearly at screenshot size on the dark
-  // table instead of vanishing as a white speck.
+  // table instead of vanishing as a white speck. Each ball drags a short
+  // trail of fading gold ghosts behind it, so fast balls stay visible.
   const ballMat = new THREE.MeshPhongMaterial({
     color: 0xffe9a8, emissive: 0x6b4d0f, shininess: 140, specular: 0xffffff,
   });
-  const ballGeo = new THREE.SphereGeometry(0.16, 18, 14);
-  const shadowGeo = new THREE.CircleGeometry(0.2, 16);
+  const ballGeo = new THREE.SphereGeometry(0.21, 18, 14);
+  const shadowGeo = new THREE.CircleGeometry(0.26, 16);
   const shadowMat = new THREE.MeshBasicMaterial({
     color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false,
   });
@@ -783,6 +811,26 @@ export function createRenderer(canvas) {
     shadow.visible = false;
     scene.add(shadow);
     ballPool.push({ mesh, shadow });
+  }
+  // Glow trail: six fading ghosts per ball, fed from the last positions
+  // the renderer saw. Purely visual — physics never sees it.
+  const TRAIL_N = 6;
+  const trailGeo = new THREE.SphereGeometry(0.1, 10, 8);
+  const trailPool = [];
+  const trailHist = [];
+  for (let i = 0; i < 5; i++) {
+    const ghosts = [];
+    for (let k = 0; k < TRAIL_N; k++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffd166, transparent: true, opacity: 0, depthWrite: false,
+      });
+      const ghost = new THREE.Mesh(trailGeo, mat);
+      ghost.visible = false;
+      scene.add(ghost);
+      ghosts.push(ghost);
+    }
+    trailPool.push(ghosts);
+    trailHist.push([]);
   }
   // The ball held in the nest, shown while the saucer holds one.
   const heldBall = new THREE.Mesh(ballGeo, ballMat);
@@ -854,10 +902,34 @@ export function createRenderer(canvas) {
       slot.shadow.position.set(WX(ball.x), surfaceY + 0.012, WZ(ball.y));
       const h = Math.max(0.1, 1 - (y - surfaceY - 0.11) * 0.35);
       slot.shadow.scale.set(h, h, 1);
+      // Glow trail: remember this position when the ball has moved far
+      // enough from the last remembered one, then lay the ghosts along
+      // the remembered path, fading with age. Distance-based, so the
+      // trail reads even in a two-frame screenshot render.
+      const hist = trailHist[i - 1];
+      const px = WX(ball.x);
+      const pz = WZ(ball.y);
+      const last = hist[0];
+      if (!last || Math.hypot(px - last.x, pz - last.z) > 0.15) {
+        hist.unshift({ x: px, y, z: pz });
+        if (hist.length > TRAIL_N) hist.pop();
+      }
+      trailPool[i - 1].forEach((ghost, k) => {
+        const p = hist[k + 1];
+        if (!p) {
+          ghost.visible = false;
+          return;
+        }
+        ghost.visible = true;
+        ghost.position.set(p.x, p.y, p.z);
+        ghost.material.opacity = 0.4 * (1 - (k + 1) / (TRAIL_N + 1));
+      });
     }
     for (; i < ballPool.length; i++) {
       ballPool[i].mesh.visible = false;
       ballPool[i].shadow.visible = false;
+      trailHist[i].length = 0;
+      trailPool[i].forEach((ghost) => { ghost.visible = false; });
     }
     heldBall.visible = !!world.saucerHeldKind;
     heldSkyBall.visible = !!world.skyBall;
@@ -877,26 +949,36 @@ export function createRenderer(canvas) {
       bm.starMat.opacity = b.lit || gold ? 1 : 0;
     });
 
-    // Targets sink when knocked down.
+    // Targets sink when knocked down, and their letters glow while the
+    // bank slot is lit (drop targets JAYA green, standups GAR gold).
     GEOMETRY.dropTargets.forEach((t, idx) => {
-      targetMeshes[idx].position.y = world.jaya[idx] ? 0.05 : 0.17;
+      const tm = targetMeshes[idx];
+      tm.mesh.position.y = world.jaya[idx] ? 0.05 : 0.17;
+      tm.mat.emissive.setHex(world.jaya[idx] ? 0x57e389 : 0x0a1a12);
+      tm.mat.emissiveIntensity = world.jaya[idx] ? 1.4 : 1;
     });
     GEOMETRY.standups.forEach((t, idx) => {
-      targetMeshes[4 + idx].position.y = world.gar[idx] ? 0.05 : 0.17;
+      const tm = targetMeshes[4 + idx];
+      tm.mesh.position.y = world.gar[idx] ? 0.05 : 0.17;
+      tm.mat.emissive.setHex(world.gar[idx] ? 0xffd166 : 0x1a1408);
+      tm.mat.emissiveIntensity = world.gar[idx] ? 1.4 : 1;
     });
 
-    // Rollover rings glow when lit.
+    // Rollover rings glow when lit, and their U/D/A letters shine with
+    // them; unlit letters stay dim so the bank reads on the table.
     world.rollovers.forEach((lit, idx) => {
       const rm = rolloverMeshes[idx];
       rm.ringMat.emissive.setHex(lit ? 0x6ee7ff : 0x0a2a33);
       rm.ringMat.emissiveIntensity = lit ? 2 : 1;
+      rm.spriteMat.color.setHex(lit ? 0xffffff : 0x4a5a7a);
     });
 
-    // Feather lanes glow when lit.
+    // Feather lanes glow when lit, and their B/U/L letters with them.
     world.skyBulu.forEach((lit, idx) => {
       const lm = skyLaneMeshes[idx];
       lm.ringMat.emissive.setHex(lit ? 0xffd166 : 0x8a6d2f);
       lm.ringMat.emissiveIntensity = lit ? 2.5 : 1;
+      lm.spriteMat.color.setHex(lit ? 0xffffff : 0x6a5a3a);
     });
 
     // The sky bumper flashes on a hit; the upper nest's rim glows while
@@ -960,13 +1042,14 @@ export function createRenderer(canvas) {
     pGeo.attributes.position.needsUpdate = true;
     pGeo.attributes.color.needsUpdate = true;
 
-    // Camera sway follows the ball; jackpots shake it.
+    // Camera sway follows the ball, gently: a hard follow would push
+    // a ball near the wall half out of the frame; jackpots shake it.
     let bx = 0;
     let bz = 0;
     if (world.balls.length > 0) {
       const b = world.balls[0];
-      bx = WX(b.x) * 0.25;
-      bz = WZ(b.y) * 0.08;
+      bx = WX(b.x) * 0.15;
+      bz = WZ(b.y) * 0.05;
     }
     const sh = fx.shake;
     const shx = (Math.random() - 0.5) * sh * 0.22;

@@ -20,10 +20,6 @@ export function createHud(canvas) {
     return n.toLocaleString('en-US');
   }
 
-  function lettersRow(letters, lit, color) {
-    return letters.map((l, i) => (lit[i] ? l : '·')).join(' ');
-  }
-
   function drawBackglass(world, best) {
     ctx.fillStyle = '#070a20';
     ctx.fillRect(0, 0, W, BG);
@@ -65,7 +61,10 @@ export function createHud(canvas) {
       ctx.fill();
     }
 
-    // Multiplier and mode tags, own row.
+    // Multiplier and mode tags, the one progress row. The BONUS letters
+    // and the UDA / JAYA / GAR banks used to live here as small text;
+    // they now read on the table itself, as glowing letters on the
+    // rollovers, drop targets and standups.
     const tags = [];
     const mult = world.currentMultiplier();
     if (mult > 1) tags.push(`x${mult}`);
@@ -76,49 +75,11 @@ export function createHud(canvas) {
     if (world.multiball) tags.push(`JACKPOT ${world.jackpotCount}/3`);
     if (world.stats.langit > 0) tags.push(`LANGIT ${world.langitCount}/3`);
     if (world.rajaTimer > 0) tags.push('RAJA LANGIT');
+    if (world.wizardActive) tags.push('GARUDA JAYA x2');
     ctx.textAlign = 'center';
     ctx.fillStyle = world.sayapTimer > 0 ? CFG.COLORS.gold : CFG.COLORS.green;
-    ctx.font = `bold 15px ${CFG.FONT}`;
-    ctx.fillText(tags.join('   '), 360, 66);
-
-    // BONUS letters, own row.
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#8a94c8';
-    ctx.font = `bold 14px ${CFG.FONT}`;
-    ctx.fillText('BONUS:', 12, 88);
-    ctx.font = `bold 16px ${CFG.FONT}`;
-    world.bonusLetters.forEach((lit, i) => {
-      ctx.fillStyle = lit ? CFG.COLORS.gold : '#3a4470';
-      ctx.fillText(lit ? 'BONUS'[i] : '·', 78 + i * 22, 88);
-    });
-
-    // Letter banks, own row.
-    ctx.fillStyle = '#8a94c8';
-    ctx.font = `bold 14px ${CFG.FONT}`;
-    const banks = [
-      ['UDA', world.rollovers],
-      ['JAYA', world.jaya],
-      ['GAR', world.gar],
-    ];
-    let bx = 12;
-    for (const [name, arr] of banks) {
-      ctx.fillStyle = '#8a94c8';
-      ctx.fillText(name, bx, 110);
-      bx += name.length * 9 + 4;
-      ctx.font = `bold 15px ${CFG.FONT}`;
-      arr.forEach((lit, i) => {
-        ctx.fillStyle = lit ? CFG.COLORS.green : '#3a4470';
-        ctx.fillText(lit ? name[i] : '·', bx + i * 16, 110);
-        if (i === arr.length - 1) bx += arr.length * 16;
-      });
-      ctx.font = `bold 14px ${CFG.FONT}`;
-      bx += 22;
-    }
-    // Saucer lock lights, right of the banks row.
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#8a94c8';
-    ctx.font = `bold 13px ${CFG.FONT}`;
-    ctx.fillText(world.saucerLit ? 'SARANG MENYALA' : `KUNCI ${world.locks}/${CFG.LOCKS_FOR_MULTIBALL}`, 708, 110);
+    ctx.font = `bold 17px ${CFG.FONT}`;
+    ctx.fillText(tags.join('   '), 360, 92);
   }
 
   function drawBanner(world) {
@@ -187,13 +148,15 @@ export function createHud(canvas) {
     ctx.fillText('BALL SAVE', 360, BG + 1000);
   }
 
-  function dimOverlay() {
-    ctx.fillStyle = 'rgba(5, 8, 26, 0.72)';
+  // The title screen dims the least, so the table still reads behind
+  // the title; pause and game over keep the darker veil.
+  function dimOverlay(alpha = 0.72) {
+    ctx.fillStyle = `rgba(5, 8, 26, ${alpha})`;
     ctx.fillRect(0, 0, W, H);
   }
 
   function drawTitle(world, best) {
-    dimOverlay();
+    dimOverlay(0.5);
     ctx.textAlign = 'center';
     ctx.fillStyle = CFG.COLORS.red;
     ctx.font = `bold 52px ${CFG.FONT}`;
@@ -203,7 +166,7 @@ export function createHud(canvas) {
     ctx.fillText('PINBALL', 360, 450);
     ctx.fillStyle = CFG.COLORS.white;
     ctx.font = `22px ${CFG.FONT}`;
-    ctx.fillText('Garuda Neon, Sayap Emas, Langit Garuda, Multiball', 360, 500);
+    ctx.fillText('Sayap Emas • Langit Garuda • Multiball • Wizard GARUDA JAYA', 360, 500);
     ctx.font = `17px ${CFG.FONT}`;
     ctx.fillStyle = '#c8d0f0';
     const lines = [
@@ -260,10 +223,10 @@ export function createHud(canvas) {
       `Extra ball ${s.extraBalls}  •  Misteri ${s.mystery}  •  Super jackpot ${s.superJackpots}  •  Sayap Emas ${s.sayap}  •  Bonus bola ${fmt(s.endBonus)}`,
       360, 590,
     );
-    if (s.langit > 0) {
+    if (s.langit > 0 || s.wizard > 0) {
       ctx.fillStyle = CFG.COLORS.green;
       ctx.fillText(
-        `Langit ${s.langit}  •  Bulu set ${s.buluSets}  •  Jackpot Langit ${s.langitJackpots}  •  Super Langit ${s.langitSuper}`,
+        `Langit ${s.langit}  •  Bulu set ${s.buluSets}  •  Jackpot Langit ${s.langitJackpots}  •  Super Langit ${s.langitSuper}` + (s.wizard > 0 ? `  •  Wizard ${s.wizard}` : ''),
         360, 620,
       );
     }

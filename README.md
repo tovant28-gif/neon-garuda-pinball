@@ -67,6 +67,16 @@ dan gamenya jalan luring di desktop Chrome.
 Pengali tidak pernah menumpuk: yang dipakai selalu pengali terbesar yang
 sedang aktif.
 
+## Wizard mode GARUDA JAYA
+
+Keenam sistem bonus di atas bukan sekadar angka: selesaikan semuanya dalam
+satu game — huruf BONUS lengkap, satu hadiah Sarang Misteri, satu Super
+Jackpot 50.000, satu Sayap Emas x3, satu bonus akhir bola, dan satu Jackpot
+Langit — dan Garuda bangun. **Wizard mode GARUDA JAYA** langsung memulai
+multiball tiga bola dengan banner besar, dan selama 30 detik semua poin
+berlipat dua (x2). Wizard hanya bisa didapat sekali per game; game baru
+mengatur ulang keenam jejaknya.
+
 ## Cara main
 
 | Tombol | Fungsi |
@@ -101,11 +111,14 @@ node test-world.mjs
 ```
 
 112 pemeriksaan: serve dan launch, flipper, bumper, rollover, ketiga bank,
-kunci dan multiball, ramp, ball save, keenam sistem bonus, dan empat adegan
-screenshot — termasuk masuk ramp langit, skor lapis atas, bola kembali ke
-bawah tanpa drain dari lapis atas, karakter bonus yang bereaksi saat kena
-hit, dan satu game autopilot 180 detik yang selesai tanpa crash dan
-mencetak skor.
+kunci dan multiball, ramp, ball save, keenam sistem bonus, wizard mode
+GARUDA JAYA, dan empat adegan screenshot — termasuk masuk ramp langit, skor
+lapis atas, bola kembali ke bawah tanpa drain dari lapis atas, karakter bonus
+yang bereaksi saat kena hit, dan satu game autopilot 180 detik yang selesai
+tanpa crash dan mencetak skor. Adegan screenshot ditargetkan: play
+≥100.000 dengan LANGIT aktif, multiball 3 bola ≥150.000 dengan banner
+jackpot, dan game over ≥150.000 dengan jackpot, set Bulu, dan Jackpot Langit
+non-nol.
 
 ## Struktur
 

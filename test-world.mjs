@@ -732,6 +732,86 @@ console.log('shot scenes');
     `score=${end.world.score} stats=${JSON.stringify(end.world.stats)}`);
 }
 
+// ------------------------------------------------------------------ wizard (v4)
+
+console.log('wizard GARUDA JAYA');
+{
+  const w = createWorld(31);
+  w.startGame();
+  launchFull(w);
+  check('no wizard flags at game start',
+    Object.values(w.wizardFlags).every((f) => !f) && w.wizardPaid === false && w.wizardActive === false);
+  w.stageWizardSetup();
+  let guard = 0;
+  while (!w.wizardActive && guard < 120) {
+    w.step(CFG.STEP, w.autopilotInput(0.6), false);
+    guard += 1;
+  }
+  check('all six systems lit starts the wizard',
+    w.wizardActive === true && w.stats.wizard === 1, `active=${w.wizardActive} wizard=${w.stats.wizard}`);
+  check('the wizard shows its banner',
+    !!w.message && w.message.text.includes('GARUDA JAYA'), `msg=${w.message && w.message.text}`);
+  for (let i = 0; i < 90; i++) w.step(CFG.STEP, w.autopilotInput(0.6), false);
+  check('the wizard puts three balls on the table', w.balls.length === 3, `balls=${w.balls.length}`);
+  check('the wizard doubles the multiplier', w.currentMultiplier() === 2, `mult=${w.currentMultiplier()}`);
+  const s0 = w.score;
+  placeBall(w, 290, 420, 0, -300);
+  stepN(w, 30);
+  check('a bumper scores double during the wizard', w.score - s0 === 200, `delta=${w.score - s0}`);
+}
+{
+  // No second wizard in the same game, even with all six flags still lit.
+  const w = createWorld(32);
+  w.startGame();
+  launchFull(w);
+  w.stageWizardSetup();
+  let guard = 0;
+  while (!w.wizardActive && guard < 120) {
+    w.step(CFG.STEP, w.autopilotInput(0.6), false);
+    guard += 1;
+  }
+  check('setup: the wizard started', w.wizardActive === true);
+  w.wizardTimer = 0.05;
+  for (let i = 0; i < 30; i++) w.step(CFG.STEP, w.autopilotInput(0.6), false); // let the wizard run out
+  check('the wizard ends when its timer runs out', w.wizardActive === false, `active=${w.wizardActive}`);
+  for (let i = 0; i < 120; i++) w.step(CFG.STEP, w.autopilotInput(0.6), false);
+  check('the wizard does not trigger again in the same game',
+    w.wizardActive === false && w.stats.wizard === 1, `wizard=${w.stats.wizard}`);
+  // A new game resets the flags, so the wizard can be earned again.
+  w.startGame();
+  check('a new game resets the wizard flags',
+    Object.values(w.wizardFlags).every((f) => !f) && w.wizardPaid === false && w.stats.wizard === 0);
+  launchFull(w);
+  w.stageWizardSetup();
+  guard = 0;
+  while (!w.wizardActive && guard < 120) {
+    w.step(CFG.STEP, w.autopilotInput(0.6), false);
+    guard += 1;
+  }
+  check('the wizard can be earned again in a new game',
+    w.wizardActive === true && w.stats.wizard === 1, `active=${w.wizardActive}`);
+}
+
+// ------------------------------------------------------------------ v4 shot targets
+
+console.log('shot scenes hit their v4 targets');
+{
+  const play = stageShot('play', 1);
+  check('play shows a score of at least 100,000', play.world.score >= 100000, `score=${play.world.score}`);
+  check('play shows LANGIT active', play.world.langitCount >= 1, `langitCount=${play.world.langitCount}`);
+  const multi = stageShot('multiball', 1);
+  check('multiball shows three balls', multi.world.balls.length === 3, `balls=${multi.world.balls.length}`);
+  check('multiball shows a score of at least 150,000', multi.world.score >= 150000, `score=${multi.world.score}`);
+  check('multiball shows a jackpot banner',
+    !!multi.world.message && multi.world.message.text.includes('JACKPOT'),
+    `msg=${multi.world.message && multi.world.message.text}`);
+  const end = stageShot('end', 1);
+  check('end shows a final score of at least 150,000', end.world.score >= 150000, `score=${end.world.score}`);
+  check('end shows real jackpots, feather sets and sky jackpots',
+    end.world.stats.jackpots >= 2 && end.world.stats.buluSets >= 1 && end.world.stats.langitJackpots >= 1,
+    JSON.stringify(end.world.stats));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) {
   console.log('failures:', failures.join(', '));

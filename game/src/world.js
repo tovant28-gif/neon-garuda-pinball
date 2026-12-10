@@ -1,6 +1,34 @@
 // Neon Garuda Pinball — rules and physics only.
 // No drawing, no browser APIs, no Three.js: Node can import this for tests.
 // Logical table 720 x 1080, y grows downward.
+//
+// ---------------------------------------------------------------------------
+// NEON GARUDA PINBALL — what this game is (feature summary)
+// ---------------------------------------------------------------------------
+// A 3D neon pinball table (Three.js) starring a golden Garuda: two gold
+// flippers, three bumpers, two wing ramps, spinner, slingshots, a plunger
+// with a skill shot, ball save, nudge/tilt, and a 2-LAYER BONUS ROOM —
+// Langit Garuda, a raised deck above the table with its own mini-flippers,
+// three Bulu Emas feather lanes, the Mata Langit bumper and the Sarang Atas
+// nest, guarded by three cute characters: Garu the baby gold Garuda chick,
+// Lala the pink cendrawasih, and Koko the baby green Komodo.
+// SIX BONUS SYSTEMS feed one goal:
+//   1. Huruf BONUS — a letter lights per ramp ride; five letters = extra ball.
+//   2. Sarang Misteri — the unlit nest draws one of five mystery rewards.
+//   3. Super Jackpot 50.000 — the fourth ramp jackpot inside one multiball.
+//   4. Sayap Emas x3 — both wing ramps inside 10 seconds: all points x3.
+//   5. Bonus akhir bola — unlit BONUS letters, finished banks and lit
+//      bumper orbs are tallied into an end-of-ball bonus.
+//   6. Langit Garuda — feather sets open Sarang Atas: Jackpot Langit
+//      25.000, the fourth one Super Langit 75.000, three sets crown
+//      RAJA LANGIT (2x for 20 seconds).
+// WIZARD MODE "GARUDA JAYA": complete all six bonus systems inside ONE
+// game and the Garuda wakes — a wizard multiball with three balls on the
+// table and every point doubled (x2) for 30 seconds.
+// Multiball: lock two balls in the nest to release three balls at once;
+// every ramp during multiball pays a 10.000 jackpot on the way to the
+// 50.000 super jackpot. Banks UDA / JAYA / GAR light the nest; finishing
+// all three pays the GARUDA JAYA bank bonus of 3.000.
 
 import { CFG } from './config.js';
 import { mulberry32, pick } from './random.js';
@@ -234,6 +262,13 @@ export function createWorld(seed = 1) {
     gar: [false, false, false],
     bankDone: { uda: false, jaya: false, gar: false },
     garudaJayaPaid: false,
+    // --- Wizard GARUDA JAYA (v4): one flag per bonus system ---------------
+    // All six lit inside one game wakes the wizard multiball (x2, 30 s).
+    // Reset on every new game; paid once per game at most.
+    wizardFlags: { bonus: false, mystery: false, super: false, sayap: false, endBonus: false, langit: false },
+    wizardActive: false,
+    wizardTimer: 0,
+    wizardPaid: false,
     bankReset: { jaya: 0, gar: 0 },
     bumpers: GEOMETRY.bumpers.map(() => ({ hits: 0, lit: false, flash: 0, cool: 0 })),
     rampLitLeft: false,
@@ -279,7 +314,7 @@ export function createWorld(seed = 1) {
     return {
       bumpers: 0, ramps: 0, targets: 0, locks: 0, jackpots: 0,
       superJackpots: 0, skillShots: 0, ballsPlayed: 0, extraBalls: 0,
-      mystery: 0, sayap: 0, endBonus: 0,
+      mystery: 0, sayap: 0, endBonus: 0, wizard: 0,
       langit: 0, langitJackpots: 0, langitSuper: 0, buluSets: 0,
     };
   }
@@ -299,6 +334,7 @@ export function createWorld(seed = 1) {
     if (w.mysteryMultTimer > 0) m = Math.max(m, 2);
     if (w.rajaTimer > 0) m = Math.max(m, 2);
     if (w.sayapTimer > 0) m = Math.max(m, 3);
+    if (w.wizardActive && w.wizardTimer > 0) m = Math.max(m, 2);
     if (comboStep > 0) m = Math.max(m, CFG.COMBO_LADDER[comboStep] || 1);
     return m;
   }
@@ -349,6 +385,10 @@ export function createWorld(seed = 1) {
     w.gar = [false, false, false];
     w.bankDone = { uda: false, jaya: false, gar: false };
     w.garudaJayaPaid = false;
+    w.wizardFlags = { bonus: false, mystery: false, super: false, sayap: false, endBonus: false, langit: false };
+    w.wizardActive = false;
+    w.wizardTimer = 0;
+    w.wizardPaid = false;
     w.bankReset = { jaya: 0, gar: 0 };
     w.bumpers = GEOMETRY.bumpers.map(() => ({ hits: 0, lit: false, flash: 0, cool: 0 }));
     w.rampLitLeft = false;
@@ -436,6 +476,8 @@ export function createWorld(seed = 1) {
     w.bonusLetters[idx] = true;
     event('bonusLetter', x, y, 0, `BONUS ${BONUS_LETTERS[idx]}`);
     if (w.bonusLetters.every(Boolean)) {
+      // Bonus system 1 complete: all five BONUS letters in one game.
+      w.wizardFlags.bonus = true;
       w.bonusLetters = [false, false, false, false, false];
       if (w.ballsLeft < CFG.BALLS_MAX) w.ballsLeft += 1;
       w.stats.extraBalls += 1;
@@ -508,6 +550,8 @@ export function createWorld(seed = 1) {
     const reward = pick(w.rng, MYSTERY_REWARDS);
     w.mysteryReward = reward;
     w.stats.mystery += 1;
+    // Bonus system 2 complete: a mystery reward was drawn.
+    w.wizardFlags.mystery = true;
     if (reward === 'points') {
       addScore(CFG.SCORE.mysteryPoints, 360, 560, '+5.000');
       showMessage('MISTERI +5.000', 2);
@@ -605,7 +649,59 @@ export function createWorld(seed = 1) {
     w.multiball = false;
     w.multiballTimer = 0;
     w.jackpotCount = 0;
+    // The wizard rides on the multiball: when the balls are gone, so
+    // is the double scoring.
+    w.wizardActive = false;
+    w.wizardTimer = 0;
     event('multiballEnd', 360, 560, 0, 'MULTIBALL SELESAI');
+  }
+
+  // -- Wizard GARUDA JAYA (v4) -------------------------------------------
+  // All six bonus systems lit inside one game: the Garuda wakes and the
+  // table pays a wizard multiball — three balls in play and every point
+  // doubled for 30 seconds. Paid once per game at most. If a multiball
+  // is already running, the wizard just doubles its scoring instead of
+  // releasing more balls. If a next ball was already queued to serve
+  // (end-of-ball bonus completed the set), the wizard's balls replace
+  // that serve so the table still holds exactly three balls.
+  function startWizard() {
+    w.wizardPaid = true;
+    w.wizardActive = true;
+    w.wizardTimer = 30;
+    w.stats.wizard += 1;
+    showMessage('GARUDA JAYA! WIZARD MULTIBALL', 3);
+    event('wizard', 360, 500, 0, 'GARUDA JAYA! WIZARD MULTIBALL');
+    if (w.multiball) return;
+    w.multiball = true;
+    w.multiballTimer = CFG.MULTIBALL_TIME;
+    w.jackpotCount = 0;
+    w.locks = 0;
+    w.saucerLit = false;
+    w.bankDone = { uda: false, jaya: false, gar: false };
+    w.garudaJayaPaid = false;
+    if (w.servePending) {
+      w.servePending = false;
+      w.serveTimer = 0;
+    }
+    addScore(CFG.SCORE.multiballStart, 360, 560, '+5.000');
+    const inPlay = w.balls.filter((b) => b.state === 'play' || b.state === 'langit').length;
+    const releases = [
+      { at: w.time + 0.1, vx: -520, vy: -950 },
+      { at: w.time + 0.55, vx: -300, vy: -1100 },
+      { at: w.time + 1.0, vx: 180, vy: -1000 },
+    ];
+    w.releaseQueue = releases.slice(0, Math.max(0, 3 - inPlay));
+  }
+
+  // Checked at the end of every step, so the wizard starts the moment
+  // the sixth system lights — through the real rules, never by hand.
+  function checkWizard() {
+    if (w.mode !== 'play') return;
+    if (w.wizardPaid || w.wizardActive) return;
+    const f = w.wizardFlags;
+    if (f.bonus && f.mystery && f.super && f.sayap && f.endBonus && f.langit) {
+      startWizard();
+    }
   }
 
   // A ramp ride: score it, light a BONUS letter, check wings and jackpots.
@@ -617,6 +713,8 @@ export function createWorld(seed = 1) {
       if (w.jackpotCount >= CFG.JACKPOTS_FOR_SUPER) {
         w.jackpotCount = 0;
         w.stats.superJackpots += 1;
+        // Bonus system 3 complete: a Super Jackpot 50.000 was paid.
+        w.wizardFlags.super = true;
         addScore(CFG.SCORE.superJackpot, mouthX, mouthY, '+50.000');
         showMessage('SUPER JACKPOT 50.000!', 3);
         event('superjackpot', mouthX, mouthY, 0, 'SUPER JACKPOT 50.000');
@@ -641,6 +739,8 @@ export function createWorld(seed = 1) {
     if (w.lastRampSide && w.lastRampSide !== side && w.time - w.lastRampAt <= CFG.SAYAP_WINDOW) {
       w.sayapTimer = CFG.SAYAP_TIME;
       w.stats.sayap += 1;
+      // Bonus system 4 complete: Sayap Emas x3 went active.
+      w.wizardFlags.sayap = true;
       showMessage('SAYAP EMAS x3!', 2.5);
       event('sayap', 360, 420, 0, 'SAYAP EMAS x3');
     }
@@ -747,11 +847,15 @@ export function createWorld(seed = 1) {
       if (w.langitCount >= CFG.SKY_JACKPOTS_FOR_SUPER) {
         w.langitCount = 0;
         w.stats.langitSuper += 1;
+        // Bonus system 6 complete: a Jackpot Langit (here the super one).
+        w.wizardFlags.langit = true;
         addScore(CFG.SKY_SCORE.super, 360, 232, '+75.000');
         showMessage('SUPER LANGIT 75.000!', 3);
         event('langitSuper', 360, 232, 0, 'SUPER LANGIT 75.000');
       } else {
         w.stats.langitJackpots += 1;
+        // Bonus system 6 complete: a Jackpot Langit was paid.
+        w.wizardFlags.langit = true;
         addScore(CFG.SKY_SCORE.jackpot, 360, 232, '+25.000');
         showMessage(`JACKPOT LANGIT 25.000 (${w.langitCount}/3)`, 2);
         event('langitJackpot', 360, 232, 0, 'JACKPOT LANGIT 25.000');
@@ -782,6 +886,8 @@ export function createWorld(seed = 1) {
     if (total > 0) {
       w.score += total;
       w.stats.endBonus += total;
+      // Bonus system 5 complete: an end-of-ball bonus was paid.
+      w.wizardFlags.endBonus = true;
       w.tallyValue = total;
       w.tallyTimer = CFG.TALLY_SHOW_TIME;
       showMessage(`BONUS BOLA: +${total.toLocaleString('en-US')}`, CFG.TALLY_SHOW_TIME);
@@ -1663,6 +1769,10 @@ export function createWorld(seed = 1) {
       w.multiballTimer -= dt;
       if (w.multiballTimer <= 0) endMultiball();
     }
+    if (w.wizardTimer > 0) {
+      w.wizardTimer -= dt;
+      if (w.wizardTimer <= 0) w.wizardActive = false;
+    }
     if (w.message && w.time > w.message.until) w.message = null;
 
     // Serve the next ball when its timer runs out.
@@ -1676,6 +1786,8 @@ export function createWorld(seed = 1) {
         }
       }
     }
+
+    checkWizard();
   }
 
   // Staging helper for the screenshot scenes only: mark every letter bank
@@ -1715,6 +1827,13 @@ export function createWorld(seed = 1) {
     return ball.state === 'langit';
   }
 
+  // Staging helper for the screenshot scenes and tests only: light all
+  // six wizard flags, then let the next step() fire the wizard through
+  // the real checkWizard rule — the wizard itself is never set by hand.
+  function stageWizardSetup() {
+    w.wizardFlags = { bonus: true, mystery: true, super: true, sayap: true, endBonus: true, langit: true };
+  }
+
   // The multiplier the HUD shows right now.
   function currentMultiplier() {
     return multiplier(w.combo.step);
@@ -1722,7 +1841,7 @@ export function createWorld(seed = 1) {
 
   Object.assign(w, {
     reset, serveBall, startGame, startAttract, step,
-    autopilotInput, stageCompleteBanks, stageLangit, currentMultiplier,
+    autopilotInput, stageCompleteBanks, stageLangit, stageWizardSetup, currentMultiplier,
     showMessage, addScore,
   });
   return w;
